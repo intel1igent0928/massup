@@ -206,14 +206,14 @@ export function Settings({ me, onUser, onEditGoal, onDeleted }: { me: Me; onUser
         </section>
       )}
 
-      <Section title="Оформление" hint="«Авто» — как в Telegram или в телефоне.">
+      <Section title="Оформление" hint="Сначала стоит светлая. «Авто» — как в Telegram или в телефоне.">
         <Segmented
           id="theme"
           value={theme}
           options={[
-            { value: 'auto', label: 'Авто' },
             { value: 'light', label: '☀️ Светлая' },
             { value: 'dark', label: '🌙 Тёмная' },
+            { value: 'auto', label: 'Авто' },
           ]}
           onChange={(v) => {
             haptic.select();

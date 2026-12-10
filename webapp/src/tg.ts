@@ -43,12 +43,13 @@ export type ThemePref = 'auto' | 'light' | 'dark';
 const THEME_KEY = 'massup-theme';
 const BG = { light: '#ffffff', dark: '#11152a' };
 
+/** Тема, которую выбрал человек. Пока ничего не выбрал — светлая. */
 export function themePref(): ThemePref {
   try {
     const v = localStorage.getItem(THEME_KEY);
-    return v === 'light' || v === 'dark' ? v : 'auto';
+    return v === 'auto' || v === 'dark' ? v : 'light';
   } catch {
-    return 'auto';
+    return 'light';
   }
 }
 
@@ -67,8 +68,7 @@ export function applyTheme(pref = themePref()) {
 
 export function setThemePref(pref: ThemePref) {
   try {
-    if (pref === 'auto') localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, pref);
+    localStorage.setItem(THEME_KEY, pref);
   } catch {
     /* приватный режим: тема просто не запомнится */
   }
