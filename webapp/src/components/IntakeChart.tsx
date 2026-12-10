@@ -5,13 +5,14 @@ import type { Progress } from '../api';
 import { dateShort, fmt, weekdayMon0 } from '../format';
 import { haptic } from '../tg';
 import { Segmented } from '../ui';
+import { tr } from '../i18n';
 
 type Metric = 'kcal' | 'protein';
 const META: Record<Metric, { color: string; unit: string; label: string }> = {
-  kcal: { color: 'var(--orange)', unit: 'ккал', label: 'Калории' },
-  protein: { color: 'var(--violet)', unit: 'г', label: 'Белок' },
+  kcal: { color: 'var(--orange)', unit: tr('ккал'), label: tr('Калории') },
+  protein: { color: 'var(--violet)', unit: tr('г'), label: tr('Белок') },
 };
-const WD = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+const WD = [tr('пн'), tr('вт'), tr('ср'), tr('чт'), tr('пт'), tr('сб'), tr('вс')];
 
 export function IntakeChart({ p }: { p: Progress }) {
   const box = useRef<HTMLDivElement>(null);
@@ -50,9 +51,9 @@ export function IntakeChart({ p }: { p: Progress }) {
   };
 
   return (
-    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label="Калории и белок за 2 недели">
+    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label={tr('Калории и белок за 2 недели')}>
       <div className="between">
-        <h2 className="h2">Еда за 2 недели</h2>
+        <h2 className="h2">{tr('Еда за 2 недели')}</h2>
       </div>
       <Segmented
         id="intake-metric"
@@ -63,12 +64,12 @@ export function IntakeChart({ p }: { p: Progress }) {
           setMetric(v);
         }}
         options={[
-          { value: 'kcal', label: 'Калории' },
-          { value: 'protein', label: 'Белок' },
+          { value: 'kcal', label: tr('Калории') },
+          { value: 'protein', label: tr('Белок') },
         ]}
       />
       <div ref={box} style={{ position: 'relative' }}>
-        <svg width={w} height={H} role="img" aria-label={`${m.label} по дням, норма ${fmt(norm)} ${m.unit}`} style={{ display: 'block', overflow: 'visible' }}>
+        <svg width={w} height={H} role="img" aria-label={tr('{0} по дням, норма {1} {2}', m.label, fmt(norm), m.unit)} style={{ display: 'block', overflow: 'visible' }}>
           <line x1={pad.l} x2={w - pad.r} y1={base} y2={base} stroke="var(--line)" strokeWidth={1} />
           {days.map((d, i) => {
             const v = d[metric];
@@ -91,7 +92,7 @@ export function IntakeChart({ p }: { p: Progress }) {
                 )}
                 {(i % 2 === days.length % 2 || isToday) && (
                   <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize={11} fontWeight={isToday ? 900 : 700} fill={isToday ? 'var(--ink)' : 'var(--ink3)'}>
-                    {isToday ? 'сег' : Number(d.date.slice(8))}
+                    {isToday ? tr('сег') : Number(d.date.slice(8))}
                   </text>
                 )}
                 {/* Зона нажатия шире столбика */}
@@ -116,7 +117,7 @@ export function IntakeChart({ p }: { p: Progress }) {
             <g pointerEvents="none">
               <line x1={pad.l} x2={w - pad.r} y1={y(norm)} y2={y(norm)} stroke="var(--ink2)" strokeWidth={1.5} strokeDasharray="5 5" />
               <text x={w - pad.r} y={y(norm) - 6} textAnchor="end" fontSize={11.5} fontWeight={800} fill="var(--ink2)">
-                норма {fmt(norm)}
+                {tr('норма')}{' '}{fmt(norm)}
               </text>
             </g>
           )}
@@ -131,7 +132,7 @@ export function IntakeChart({ p }: { p: Progress }) {
             >
               {dateShort(s.date)}, {WD[weekdayMon0(s.date)]}
               <div className="num">
-                {s[metric] > 0 ? `${fmt(s[metric])} ${m.unit}${norm ? `, ${Math.round((s[metric] / norm) * 100)}% нормы` : ''}` : 'нет записей'}
+                {s[metric] > 0 ? `${fmt(s[metric])} ${m.unit}${norm ? tr(', {0}% нормы', Math.round((s[metric] / norm) * 100)) : ''}` : tr('нет записей')}
               </div>
             </motion.div>
           )}
@@ -140,11 +141,9 @@ export function IntakeChart({ p }: { p: Progress }) {
       <div className="small" style={{ color: 'var(--ink2)' }}>
         {logged.length ? (
           <>
-            В среднем <b className="num" style={{ color: 'var(--ink)' }}>{fmt(avg)} {m.unit}</b> из {fmt(norm)} в дни с едой
-            {norm ? ` (${Math.round((avg / norm) * 100)}%)` : ''}. Нажми на столбик, чтобы увидеть день.
-          </>
+            {tr('В среднем')}{' '}<b className="num" style={{ color: 'var(--ink)' }}>{fmt(avg)} {m.unit}</b> {tr('из')}{' '}{fmt(norm)} {tr('в дни с едой')}{norm ? ` (${Math.round((avg / norm) * 100)}%)` : ''}{tr('. Нажми на столбик, чтобы увидеть день.')}</>
         ) : (
-          'Отмечай приёмы пищи, и здесь появятся столбики по дням.'
+          tr('Отмечай приёмы пищи, и здесь появятся столбики по дням.')
         )}
       </div>
     </section>

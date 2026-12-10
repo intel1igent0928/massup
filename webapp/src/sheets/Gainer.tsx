@@ -5,6 +5,7 @@ import { api, type Ingredient, type Recipe } from '../api';
 import { fmt } from '../format';
 import { haptic } from '../tg';
 import { CountUp, I, Sheet, Spinner, useToast } from '../ui';
+import { DEC, tr } from '../i18n';
 
 let ingredientsCache: Promise<Ingredient[]> | null = null;
 export const loadIngredients = () => (ingredientsCache ??= api<Ingredient[]>('/ingredients').catch((e) => {
@@ -32,7 +33,7 @@ export function totals(lines: Line[], all: Ingredient[]) {
 function unitText(i: Ingredient, grams: number) {
   if (!i.unit) return '';
   const n = Math.round((grams / i.unit.grams) * 10) / 10;
-  return `≈ ${String(n).replace('.', ',')} ${i.unit.label}`;
+  return `≈ ${String(n).replace('.', DEC)} ${i.unit.label}`;
 }
 
 export function GainerSheet({ open, onClose, recipe, onSaved }: { open: boolean; onClose: () => void; recipe: Recipe | null; onSaved: () => void }) {
@@ -45,7 +46,7 @@ export function GainerSheet({ open, onClose, recipe, onSaved }: { open: boolean;
   useEffect(() => {
     if (!open) return;
     loadIngredients().then(setAll, (e: Error) => toast(e.message));
-    setName(recipe?.name ?? 'Мой рецепт');
+    setName(recipe?.name ?? tr('Мой рецепт'));
     setLines(recipe?.ingredients ?? [{ id: 'milk', grams: 400 }, { id: 'banana', grams: 120 }, { id: 'oats', grams: 50 }]);
   }, [open, recipe]);
 
@@ -57,11 +58,11 @@ export function GainerSheet({ open, onClose, recipe, onSaved }: { open: boolean;
   const save = async () => {
     setSaving(true);
     try {
-      const payload = { name: name.trim() || 'Мой рецепт', ingredients: lines };
+      const payload = { name: name.trim() || tr('Мой рецепт'), ingredients: lines };
       if (recipe) await api(`/recipes/${recipe.id}`, { method: 'PUT', body: payload });
       else await api('/recipes', { body: payload });
       haptic.success();
-      toast('Рецепт сохранён в «Моё»');
+      toast(tr('Рецепт сохранён в «Моё»'));
       onSaved();
       onClose();
     } catch (e) {
@@ -74,31 +75,30 @@ export function GainerSheet({ open, onClose, recipe, onSaved }: { open: boolean;
   const remove = async () => {
     if (!recipe) return;
     await api(`/recipes/${recipe.id}`, { method: 'DELETE' });
-    toast('Удалил');
+    toast(tr('Удалил'));
     onSaved();
     onClose();
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={recipe ? 'Свой рецепт' : 'Собрать рецепт'}>
+    <Sheet open={open} onClose={onClose} title={recipe ? tr('Свой рецепт') : tr('Собрать рецепт')}>
       <label>
-        <span className="label">Название</span>
+        <span className="label">{tr('Название')}</span>
         <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
       </label>
 
       <div className="row" style={{ gap: 8 }}>
         <div className="card grow" style={{ background: 'var(--orange-soft)', padding: 14 }}>
-          <div className="tiny" style={{ fontWeight: 800, color: 'var(--orange)' }}>Калории</div>
+          <div className="tiny" style={{ fontWeight: 800, color: 'var(--orange)' }}>{tr('Калории')}</div>
           <div style={{ fontSize: 26, fontWeight: 900 }}><CountUp value={t.kcal} duration={0.4} /></div>
         </div>
         <div className="card grow" style={{ background: 'var(--violet-soft)', padding: 14 }}>
-          <div className="tiny" style={{ fontWeight: 800, color: 'var(--violet)' }}>Белок</div>
-          <div style={{ fontSize: 26, fontWeight: 900 }}><CountUp value={t.protein} duration={0.4} /> г</div>
+          <div className="tiny" style={{ fontWeight: 800, color: 'var(--violet)' }}>{tr('Белок')}</div>
+          <div style={{ fontSize: 26, fontWeight: 900 }}><CountUp value={t.protein} duration={0.4} /> {tr('г')}</div>
         </div>
       </div>
       <div className="tiny muted num" style={{ marginTop: -6 }}>
-        Жиры {Math.round(t.fat)} г, углеводы {Math.round(t.carbs)} г, объём ≈ {fmt(t.grams)} г
-      </div>
+        {tr('Жиры')}{' '}{Math.round(t.fat)} {tr('г, углеводы')}{' '}{Math.round(t.carbs)} {tr('г, объём ≈')}{' '}{fmt(t.grams)} {tr('г')}</div>
 
       <div className="col" style={{ gap: 8 }}>
         <AnimatePresence initial={false}>
@@ -111,18 +111,18 @@ export function GainerSheet({ open, onClose, recipe, onSaved }: { open: boolean;
                 <div className="grow">
                   <b>{i.name}</b>
                   <div className="tiny muted">
-                    {fmt((i.kcal * l.grams) / 100)} ккал {unitText(i, l.grams)}
+                    {fmt((i.kcal * l.grams) / 100)} {tr('ккал')}{' '}{unitText(i, l.grams)}
                   </div>
                 </div>
                 <div className="row" style={{ gap: 4 }}>
-                  <button className="icon-btn" style={{ background: 'var(--card)', width: 36, height: 36 }} aria-label={`${i.name}: меньше`} onClick={() => setGrams(l.id, l.grams - step)}>
+                  <button className="icon-btn" style={{ background: 'var(--card)', width: 36, height: 36 }} aria-label={tr('{0}: меньше', i.name)} onClick={() => setGrams(l.id, l.grams - step)}>
                     <I.minus size={18} />
                   </button>
-                  <span className="num" style={{ minWidth: 52, textAlign: 'center', fontWeight: 800 }}>{Math.round(l.grams)} г</span>
-                  <button className="icon-btn" style={{ background: 'var(--card)', width: 36, height: 36 }} aria-label={`${i.name}: больше`} onClick={() => setGrams(l.id, l.grams + step)}>
+                  <span className="num" style={{ minWidth: 52, textAlign: 'center', fontWeight: 800 }}>{Math.round(l.grams)} {tr('г')}</span>
+                  <button className="icon-btn" style={{ background: 'var(--card)', width: 36, height: 36 }} aria-label={tr('{0}: больше', i.name)} onClick={() => setGrams(l.id, l.grams + step)}>
                     <I.plus size={18} />
                   </button>
-                  <button aria-label={`Убрать ${i.name}`} style={{ width: 32, height: 36, color: 'var(--ink3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}>
+                  <button aria-label={tr('Убрать {0}', i.name)} style={{ width: 32, height: 36, color: 'var(--ink3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}>
                     <I.x size={16} />
                   </button>
                 </div>
@@ -134,7 +134,7 @@ export function GainerSheet({ open, onClose, recipe, onSaved }: { open: boolean;
 
       {unused.length > 0 && (
         <div>
-          <span className="label">Добавить</span>
+          <span className="label">{tr('Добавить')}</span>
           <div className="chips" style={{ flexWrap: 'wrap' }}>
             {unused.map((i) => (
               <button key={i.id} className="chip" onClick={() => { haptic.select(); setLines((ls) => [...ls, { id: i.id, grams: i.defaultGrams }]); }}>
@@ -146,12 +146,11 @@ export function GainerSheet({ open, onClose, recipe, onSaved }: { open: boolean;
       )}
 
       <button className="btn btn-primary" disabled={!lines.length || saving} onClick={save}>
-        {saving ? <Spinner /> : 'Сохранить'}
+        {saving ? <Spinner /> : tr('Сохранить')}
       </button>
       {recipe && (
         <button className="btn btn-danger" onClick={remove}>
-          Удалить рецепт
-        </button>
+          {tr('Удалить рецепт')}</button>
       )}
     </Sheet>
   );

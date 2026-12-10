@@ -6,13 +6,14 @@ import { api, type GymSet, type LiftTip, type WorkoutDay } from '../api';
 import { dateShort, plural } from '../format';
 import { haptic } from '../tg';
 import { I, Sheet, Spinner, Stepper, useToast } from '../ui';
+import { DEC, tr } from '../i18n';
 
 /** 60 → «60», 62.5 → «62,5» */
-export const w = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','));
-export const setText = (s: Pick<GymSet, 'weight' | 'reps' | 'sets'>) => (s.weight > 0 ? `${w(s.weight)} кг × ${s.reps} × ${s.sets}` : `${s.reps} повт. × ${s.sets}`);
+export const w = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', DEC));
+export const setText = (s: Pick<GymSet, 'weight' | 'reps' | 'sets'>) => (s.weight > 0 ? tr('{0} кг × {1} × {2}', w(s.weight), s.reps, s.sets) : tr('{0} повт. × {1}', s.reps, s.sets));
 
 /** Упражнения со своим весом: по умолчанию без отягощения. */
-const bodyweight = (name: string) => /подтяг|отжим|брусь|скручив|в висе|гиперэкст|ролик/i.test(name);
+const bodyweight = (name: string) => /подтяг|отжим|брусь|скручив|в висе|гиперэкст|ролик|pull-?up|chin-?up|push-?up|\bdips?\b|crunch|hanging|hyperextension|ab wheel/i.test(name);
 const cap = (s: string) => {
   const t = s.trim().replace(/\s+/g, ' ');
   return t.charAt(0).toUpperCase() + t.slice(1);
@@ -101,7 +102,7 @@ export function WorkoutSheet({
     try {
       update(await api<WorkoutDay>('/exercises', { method: 'PUT', body: { date, names } }));
       haptic.success();
-      toast(`В списке ${names.length} ${plural(names.length, 'упражнение', 'упражнения', 'упражнений')}`);
+      toast(tr('В списке {0} {1}', names.length, plural(names.length, tr('упражнение'), tr('упражнения'), tr('упражнений'))));
       if (manageOnly) onClose();
       else setView('list');
     } catch (e) {
@@ -113,14 +114,13 @@ export function WorkoutSheet({
 
   const doneNames = new Set(data?.items.map((i) => i.exercise));
   const rest = data?.exercises.filter((e) => !doneNames.has(e.name)) ?? [];
-  const title = view === 'edit' && edit ? edit.exercise : view === 'manage' ? 'Мои упражнения' : 'Тренировка';
+  const title = view === 'edit' && edit ? edit.exercise : view === 'manage' ? tr('Мои упражнения') : tr('Тренировка');
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       {!data && (
         <div className="row small muted">
-          <Spinner /> Загружаю…
-        </div>
+          <Spinner /> {tr('Загружаю…')}</div>
       )}
       <AnimatePresence mode="wait" initial={false}>
         {data && view === 'edit' && edit && (
@@ -128,28 +128,27 @@ export function WorkoutSheet({
             {edit.last ? (
               <div className="card col" style={{ background: 'var(--blue-soft)', gap: 4 }}>
                 <span className="small muted" style={{ fontWeight: 700 }}>
-                  В прошлый раз ({dateShort(edit.last.date)}): {setText(edit.last)}
+                  {tr('В прошлый раз (')}{dateShort(edit.last.date)}): {setText(edit.last)}
                 </span>
                 {edit.next && <b style={{ color: 'var(--blue)' }}>{edit.next.text}</b>}
               </div>
             ) : (
-              <div className="small muted">Запиши рабочий подход. В следующий раз подскажу, когда добавить вес.</div>
+              <div className="small muted">{tr('Запиши рабочий подход. В следующий раз подскажу, когда добавить вес.')}</div>
             )}
-            <Stepper label={edit.weight === 0 ? 'свой вес' : 'рабочий вес'} value={edit.weight} step={2.5} min={0} max={300} format={w} suffix={edit.weight === 0 ? undefined : 'кг'} onChange={(v) => setEdit({ ...edit, weight: v })} />
+            <Stepper label={edit.weight === 0 ? tr('свой вес') : tr('рабочий вес')} value={edit.weight} step={2.5} min={0} max={300} format={w} suffix={edit.weight === 0 ? undefined : tr('кг')} onChange={(v) => setEdit({ ...edit, weight: v })} />
             <div className="row" style={{ gap: 8 }}>
               <div className="grow">
-                <Stepper label="повторов" value={edit.reps} step={1} min={1} max={30} onChange={(v) => setEdit({ ...edit, reps: v })} />
+                <Stepper label={tr('повторов')} value={edit.reps} step={1} min={1} max={30} onChange={(v) => setEdit({ ...edit, reps: v })} />
               </div>
               <div className="grow">
-                <Stepper label="подходов" value={edit.sets} step={1} min={1} max={10} onChange={(v) => setEdit({ ...edit, sets: v })} />
+                <Stepper label={tr('подходов')} value={edit.sets} step={1} min={1} max={10} onChange={(v) => setEdit({ ...edit, sets: v })} />
               </div>
             </div>
             <button className="btn btn-primary" disabled={saving} onClick={save}>
-              {saving ? <Spinner /> : 'Записать'}
+              {saving ? <Spinner /> : tr('Записать')}
             </button>
             <button className="btn btn-ghost" onClick={() => setView('list')}>
-              Назад к списку
-            </button>
+              {tr('Назад к списку')}</button>
           </motion.div>
         )}
 
@@ -166,7 +165,7 @@ export function WorkoutSheet({
                 <AnimatePresence initial={false}>
                   {data.items.map((it) => (
                     <motion.div key={it.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-                      <div className="meal" style={{ alignItems: 'center', cursor: 'pointer' }} onClick={() => start(it.exercise)} role="button" tabIndex={0} aria-label={`Изменить: ${it.exercise}`}>
+                      <div className="meal" style={{ alignItems: 'center', cursor: 'pointer' }} onClick={() => start(it.exercise)} role="button" tabIndex={0} aria-label={tr('Изменить: {0}', it.exercise)}>
                         <span className="meal-status done" style={{ width: 36, height: 36 }}>
                           <I.check size={18} />
                         </span>
@@ -175,7 +174,7 @@ export function WorkoutSheet({
                           <div className="small muted num">{setText(it)}</div>
                         </div>
                         <button
-                          aria-label={`Удалить ${it.exercise}`}
+                          aria-label={tr('Удалить {0}', it.exercise)}
                           onClick={(e) => {
                             e.stopPropagation();
                             remove(it.id);
@@ -193,18 +192,17 @@ export function WorkoutSheet({
 
             {data.exercises.length === 0 ? (
               <div className="card col" style={{ background: 'var(--violet-soft)', gap: 10 }}>
-                <b>Собери свой список</b>
-                <div className="small muted">Выбери из каталога только то, что реально делаешь. Здесь будут только они, без лишнего.</div>
+                <b>{tr('Собери свой список')}</b>
+                <div className="small muted">{tr('Выбери из каталога только то, что реально делаешь. Здесь будут только они, без лишнего.')}</div>
                 <button className="btn btn-primary" style={{ background: 'var(--violet)' }} onClick={() => setView('manage')}>
-                  <I.dumbbell /> Выбрать упражнения
-                </button>
+                  <I.dumbbell /> {tr('Выбрать упражнения')}</button>
               </div>
             ) : (
               <>
-                {data.items.length === 0 && <div className="small muted">Выбери упражнение и запиши рабочий вес. Мышцы растут, когда веса растут: я подскажу, когда добавить.</div>}
+                {data.items.length === 0 && <div className="small muted">{tr('Выбери упражнение и запиши рабочий вес. Мышцы растут, когда веса растут: я подскажу, когда добавить.')}</div>}
                 {rest.length > 0 && (
                   <div className="col" style={{ gap: 8 }}>
-                    <b>{data.items.length ? 'Ещё упражнение' : 'Мои упражнения'}</b>
+                    <b>{data.items.length ? tr('Ещё упражнение') : tr('Мои упражнения')}</b>
                     <div className="col" style={{ gap: 6 }}>
                       {rest.map((e) => (
                         <button key={e.name} className="between card" style={{ padding: '12px 14px', borderRadius: 16, textAlign: 'left' }} onClick={() => start(e.name)}>
@@ -219,8 +217,7 @@ export function WorkoutSheet({
                   </div>
                 )}
                 <button className="btn btn-soft btn-sm" style={{ width: '100%' }} onClick={() => setView('manage')}>
-                  <I.edit size={18} /> Изменить мой список
-                </button>
+                  <I.edit size={18} /> {tr('Изменить мой список')}</button>
               </>
             )}
           </motion.div>
@@ -251,7 +248,7 @@ function ManageList({ data, saving, onSave, onBack }: { data: WorkoutDay; saving
 
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="small muted">Отметь, что делаешь. Что не делаешь — сними, и оно пропадёт из тренировки. История записей не удалится.</div>
+      <div className="small muted">{tr('Отметь, что делаешь. Что не делаешь — сними, и оно пропадёт из тренировки. История записей не удалится.')}</div>
 
       <form
         className="row"
@@ -263,7 +260,7 @@ function ManageList({ data, saving, onSave, onBack }: { data: WorkoutDay; saving
           haptic.success();
         }}
       >
-        <input value={q} maxLength={40} placeholder="Найти или вписать своё" aria-label="Найти или вписать своё упражнение" onChange={(e) => setQ(e.target.value)} />
+        <input value={q} maxLength={40} placeholder={tr('Найти или вписать своё')} aria-label={tr('Найти или вписать своё упражнение')} onChange={(e) => setQ(e.target.value)} />
       </form>
       {canAdd && (
         <button
@@ -276,28 +273,27 @@ function ManageList({ data, saving, onSave, onBack }: { data: WorkoutDay; saving
           }}
         >
           <span>
-            Добавить своё: <b>{newName}</b>
+            {tr('Добавить своё:')}{' '}<b>{newName}</b>
           </span>
           <I.plus size={18} />
         </button>
       )}
 
       {own.length > 0 && !query && (
-        <ExGroup name="Своё" items={own} has={has} onToggle={toggle} />
+        <ExGroup name={tr('Своё')} items={own} has={has} onToggle={toggle} />
       )}
       {groups.map((g) => (
         <ExGroup key={g.name} name={g.name} items={g.items} has={has} onToggle={toggle} />
       ))}
-      {query && !groups.length && !canAdd && <div className="small muted">Ничего не нашлось.</div>}
+      {query && !groups.length && !canAdd && <div className="small muted">{tr('Ничего не нашлось.')}</div>}
 
       <div style={{ position: 'sticky', bottom: 0, paddingTop: 8, background: 'linear-gradient(transparent, var(--bg) 30%)' }} className="col">
         <button className="btn btn-primary" disabled={saving || !changed} onClick={() => onSave(picked)}>
-          {saving ? <Spinner /> : `Сохранить: ${picked.length} ${plural(picked.length, 'упражнение', 'упражнения', 'упражнений')}`}
+          {saving ? <Spinner /> : tr('Сохранить: {0} {1}', picked.length, plural(picked.length, tr('упражнение'), tr('упражнения'), tr('упражнений')))}
         </button>
         {onBack && (
           <button className="btn btn-ghost" onClick={onBack}>
-            Назад
-          </button>
+            {tr('Назад')}</button>
         )}
       </div>
     </div>
@@ -310,7 +306,7 @@ function ExGroup({ name, items, has, onToggle }: { name: string; items: string[]
     <section className="col" style={{ gap: 6 }} aria-label={name}>
       <div className="between">
         <b className="small" style={{ color: 'var(--ink2)' }}>{name}</b>
-        {count > 0 && <span className="tiny" style={{ fontWeight: 800, color: 'var(--violet)' }}>выбрано {count}</span>}
+        {count > 0 && <span className="tiny" style={{ fontWeight: 800, color: 'var(--violet)' }}>{tr('выбрано')}{' '}{count}</span>}
       </div>
       <div className="col" style={{ gap: 6 }}>
         {items.map((x) => {

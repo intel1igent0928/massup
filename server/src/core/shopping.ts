@@ -1,6 +1,7 @@
 // Список покупок на неделю по плану приёмов пищи. Без ИИ: читаем план каждого приёма
 // («Орехи + банан или сухофрукты») и превращаем в продукты с количеством на неделю.
 import { INGREDIENTS, type RecipeLine } from './foods.js';
+import { lang, tr } from '../i18n.js';
 
 type Unit = 'г' | 'мл' | 'шт';
 type Group = 'Молочное' | 'Мясо и яйца' | 'Фрукты и орехи' | 'Крупы и хлеб' | 'Овощи' | 'Для гейнера';
@@ -14,22 +15,22 @@ interface Product {
 
 /** Слова из плана → продукт и сколько на один приём. Порядок важен: ищем по нему. */
 const WORDS: { re: RegExp; p: Product; qty: number }[] = [
-  { re: /яйц/, p: { key: 'egg', name: 'Яйца', unit: 'шт', group: 'Мясо и яйца' }, qty: 3 },
-  { re: /мяс|куриц|говяд|баран/, p: { key: 'meat', name: 'Мясо или курица', unit: 'г', group: 'Мясо и яйца' }, qty: 150 },
-  { re: /рыб/, p: { key: 'fish', name: 'Рыба', unit: 'г', group: 'Мясо и яйца' }, qty: 150 },
-  { re: /творог/, p: { key: 'cottage', name: 'Творог', unit: 'г', group: 'Молочное' }, qty: 200 },
-  { re: /кефир/, p: { key: 'kefir', name: 'Кефир', unit: 'мл', group: 'Молочное' }, qty: 250 },
-  { re: /молок|молочн.. коктейл/, p: { key: 'milk', name: 'Молоко', unit: 'мл', group: 'Молочное' }, qty: 250 },
-  { re: /йогурт/, p: { key: 'yogurt', name: 'Йогурт', unit: 'г', group: 'Молочное' }, qty: 150 },
-  { re: /сыр/, p: { key: 'cheese', name: 'Сыр', unit: 'г', group: 'Молочное' }, qty: 40 },
-  { re: /банан/, p: { key: 'banana', name: 'Бананы', unit: 'шт', group: 'Фрукты и орехи' }, qty: 1 },
-  { re: /фрукт|яблок/, p: { key: 'fruit', name: 'Фрукты (яблоки, груши, что любишь)', unit: 'шт', group: 'Фрукты и орехи' }, qty: 1 },
-  { re: /орех/, p: { key: 'nuts', name: 'Орехи', unit: 'г', group: 'Фрукты и орехи' }, qty: 30 },
-  { re: /сухофрукт|изюм|кураг|финик/, p: { key: 'dried', name: 'Сухофрукты', unit: 'г', group: 'Фрукты и орехи' }, qty: 30 },
-  { re: /гарнир|рис|макарон|гречк/, p: { key: 'grain', name: 'Рис, макароны или гречка (сухие)', unit: 'г', group: 'Крупы и хлеб' }, qty: 80 },
-  { re: /каш|овсян/, p: { key: 'oatmeal', name: 'Овсянка или другая крупа для каши', unit: 'г', group: 'Крупы и хлеб' }, qty: 60 },
-  { re: /хлеб|нон|лепёш|лепеш|бутерброд/, p: { key: 'bread', name: 'Хлеб или нон', unit: 'г', group: 'Крупы и хлеб' }, qty: 100 },
-  { re: /салат|овощ/, p: { key: 'veg', name: 'Овощи для салата', unit: 'г', group: 'Овощи' }, qty: 150 },
+  { re: /яйц|egg/, p: { key: 'egg', name: 'Яйца', unit: 'шт', group: 'Мясо и яйца' }, qty: 3 },
+  { re: /мяс|куриц|говяд|баран|meat|chicken|beef|lamb/, p: { key: 'meat', name: 'Мясо или курица', unit: 'г', group: 'Мясо и яйца' }, qty: 150 },
+  { re: /рыб|fish/, p: { key: 'fish', name: 'Рыба', unit: 'г', group: 'Мясо и яйца' }, qty: 150 },
+  { re: /творог|cottage cheese/, p: { key: 'cottage', name: 'Творог', unit: 'г', group: 'Молочное' }, qty: 200 },
+  { re: /кефир|kefir/, p: { key: 'kefir', name: 'Кефир', unit: 'мл', group: 'Молочное' }, qty: 250 },
+  { re: /молок|молочн.. коктейл|milk/, p: { key: 'milk', name: 'Молоко', unit: 'мл', group: 'Молочное' }, qty: 250 },
+  { re: /йогурт|yogh?urt/, p: { key: 'yogurt', name: 'Йогурт', unit: 'г', group: 'Молочное' }, qty: 150 },
+  { re: /сыр|(?<!cottage )cheese/, p: { key: 'cheese', name: 'Сыр', unit: 'г', group: 'Молочное' }, qty: 40 },
+  { re: /банан|banana/, p: { key: 'banana', name: 'Бананы', unit: 'шт', group: 'Фрукты и орехи' }, qty: 1 },
+  { re: /фрукт|яблок|(?<!dried )fruit|apple/, p: { key: 'fruit', name: 'Фрукты (яблоки, груши, что любишь)', unit: 'шт', group: 'Фрукты и орехи' }, qty: 1 },
+  { re: /орех|(?<!pea)nuts?\b/, p: { key: 'nuts', name: 'Орехи', unit: 'г', group: 'Фрукты и орехи' }, qty: 30 },
+  { re: /сухофрукт|изюм|кураг|финик|dried fruit|raisin|apricot|dates/, p: { key: 'dried', name: 'Сухофрукты', unit: 'г', group: 'Фрукты и орехи' }, qty: 30 },
+  { re: /гарнир|рис|макарон|гречк|side dish|rice|pasta|buckwheat/, p: { key: 'grain', name: 'Рис, макароны или гречка (сухие)', unit: 'г', group: 'Крупы и хлеб' }, qty: 80 },
+  { re: /каш|овсян|porridge|oat/, p: { key: 'oatmeal', name: 'Овсянка или другая крупа для каши', unit: 'г', group: 'Крупы и хлеб' }, qty: 60 },
+  { re: /хлеб|нон|лепёш|лепеш|бутерброд|bread|sandwich|toast/, p: { key: 'bread', name: 'Хлеб или нон', unit: 'г', group: 'Крупы и хлеб' }, qty: 100 },
+  { re: /салат|овощ|salad|veg/, p: { key: 'veg', name: 'Овощи для салата', unit: 'г', group: 'Овощи' }, qty: 150 },
 ];
 
 /** Ингредиент гейнера → продукт списка. Банан, молоко и творог сливаем с такими же из плана. */
@@ -53,13 +54,13 @@ export function slotProducts(planText: string): { p: Product; qty: number }[] | 
   const text = planText.toLowerCase().replace(/\(.*?\)/g, '');
   const out: { p: Product; qty: number }[] = [];
   for (const part of text.split('+')) {
-    if (/гейнер/.test(part.split(/\s+или\s+/)[0])) return 'gainer';
-    const hasChoice = /\sили\s/.test(part);
+    if (/гейнер|gainer/.test(part.split(/\s+(?:или|or)\s+/)[0])) return 'gainer';
+    const hasChoice = /\s(?:или|or)\s/.test(part);
     const found = WORDS.map((w) => ({ w, at: part.search(w.re) }))
       .filter((x) => x.at >= 0)
       .sort((a, b) => a.at - b.at);
     for (const { w } of hasChoice ? found.slice(0, 1) : found) {
-      const n = w.p.key === 'egg' ? Number(part.match(/(\d+)\s*яйц/)?.[1] ?? w.qty) : w.qty;
+      const n = w.p.key === 'egg' ? Number(part.match(/(\d+)\s*(?:яйц|egg)/)?.[1] ?? w.qty) : w.qty;
       out.push({ p: w.p, qty: n });
     }
   }
@@ -72,18 +73,18 @@ export interface ShopLine {
   amount: string;
 }
 export interface ShopGroup {
-  name: Group;
+  name: string;
   items: ShopLine[];
 }
 
 const GROUPS: Group[] = ['Мясо и яйца', 'Молочное', 'Фрукты и орехи', 'Крупы и хлеб', 'Овощи', 'Для гейнера'];
-const num = (n: number) => String(n).replace('.', ',');
+const num = (n: number) => (lang() === 'en' ? String(n) : String(n).replace('.', ','));
 
 /** Красиво: 2 800 мл → «3 л», 1 050 г → «1,1 кг», 210 г → «250 г», 6,4 шт → «7 шт». */
 export function amountText(qty: number, unit: Unit) {
-  if (unit === 'шт') return `${Math.ceil(qty - 0.05)} шт`;
-  if (qty >= 1000) return `${num(Math.ceil(qty / (unit === 'мл' ? 500 : 100)) / (unit === 'мл' ? 2 : 10))} ${unit === 'мл' ? 'л' : 'кг'}`;
-  return `${Math.ceil(qty / 50) * 50} ${unit}`;
+  if (unit === 'шт') return tr('{0} шт', Math.ceil(qty - 0.05));
+  if (qty >= 1000) return `${num(Math.ceil(qty / (unit === 'мл' ? 500 : 100)) / (unit === 'мл' ? 2 : 10))} ${unit === 'мл' ? tr('л') : tr('кг')}`;
+  return `${Math.ceil(qty / 50) * 50} ${tr(unit)}`;
 }
 
 /**
@@ -106,14 +107,14 @@ export function shoppingList(slots: { planText: string }[], gainer: RecipeLine[]
       }
     } else for (const { p, qty } of r) add(p, qty);
   }
-  return GROUPS.map((name) => ({
-    name,
-    items: [...total.values()].filter((x) => x.p.group === name).map((x) => ({ key: x.p.key, name: x.p.name, amount: amountText(x.qty, x.p.unit) })),
+  return GROUPS.map((group) => ({
+    name: tr(group),
+    items: [...total.values()].filter((x) => x.p.group === group).map((x) => ({ key: x.p.key, name: tr(x.p.name), amount: amountText(x.qty, x.p.unit) })),
   })).filter((g) => g.items.length > 0);
 }
 
 /** Тот же список текстом для чата с ботом. */
 export function shoppingText(groups: ShopGroup[], days = 7) {
-  if (!groups.length) return 'В плане пока нет приёмов пищи, список собрать не из чего. Включи их в настройках.';
-  return [`🛒 Покупки на ${days} дней по твоему плану`, ...groups.map((g) => `\n${g.name}\n${g.items.map((i) => `• ${i.name} — ${i.amount}`).join('\n')}`)].join('\n');
+  if (!groups.length) return tr('В плане пока нет приёмов пищи, список собрать не из чего. Включи их в настройках.');
+  return [tr('🛒 Покупки на {0} дней по твоему плану', days), ...groups.map((g) => `\n${g.name}\n${g.items.map((i) => `• ${i.name} — ${i.amount}`).join('\n')}`)].join('\n');
 }

@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { api, type Shopping } from '../api';
 import { haptic } from '../tg';
 import { ErrorBox, I, Sheet, Spinner, useToast } from '../ui';
+import { tr } from '../i18n';
 
 /** Ключ недели: дата её понедельника. Новая неделя — чистый список. */
 function weekKey() {
@@ -21,7 +22,7 @@ function loadGot(): Set<string> {
 }
 
 function asText(s: Shopping) {
-  return ['🛒 Покупки на 7 дней', ...s.groups.map((g) => `\n${g.name}\n${g.items.map((i) => `• ${i.name} — ${i.amount}`).join('\n')}`)].join('\n');
+  return [tr('🛒 Покупки на 7 дней'), ...s.groups.map((g) => `\n${g.name}\n${g.items.map((i) => `• ${i.name} — ${i.amount}`).join('\n')}`)].join('\n');
 }
 
 export function ShoppingSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -57,14 +58,14 @@ export function ShoppingSheet({ open, onClose }: { open: boolean; onClose: () =>
       const r = await api<{ sent: boolean }>('/shopping/send', { body: {} });
       if (r.sent) {
         haptic.success();
-        toast('Отправил список в чат с ботом');
+        toast(tr('Отправил список в чат с ботом'));
       } else {
         // Бот не подключён: пробуем скопировать текст, чтобы вставить в заметки.
         const copied = await navigator.clipboard?.writeText(asText(data)).then(
           () => true,
           () => false,
         );
-        toast(copied ? 'Скопировал список, вставь его в заметки' : 'Бот пока не подключён, отправить в чат не получится. Список сохраняется здесь.');
+        toast(copied ? tr('Скопировал список, вставь его в заметки') : tr('Бот пока не подключён, отправить в чат не получится. Список сохраняется здесь.'));
       }
     } catch (e) {
       toast((e as Error).message);
@@ -77,19 +78,17 @@ export function ShoppingSheet({ open, onClose }: { open: boolean; onClose: () =>
   const done = data?.groups.reduce((a, g) => a + g.items.filter((i) => got.has(i.key)).length, 0) ?? 0;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Покупки на неделю">
+    <Sheet open={open} onClose={onClose} title={tr('Покупки на неделю')}>
       {err && <ErrorBox text={err} onRetry={load} />}
       {!data && !err && (
         <div className="row small muted">
-          <Spinner /> Собираю список…
-        </div>
+          <Spinner /> {tr('Собираю список…')}</div>
       )}
-      {data && data.groups.length === 0 && <div className="card small muted">В плане нет приёмов пищи. Включи их в настройках, и список соберётся сам.</div>}
+      {data && data.groups.length === 0 && <div className="card small muted">{tr('В плане нет приёмов пищи. Включи их в настройках, и список соберётся сам.')}</div>}
       {data && data.groups.length > 0 && (
         <>
           <div className="small muted">
-            На 7 дней по твоему плану{data.gainer ? `, гейнер — «${data.gainer}»` : ''}. Нажимай на продукт, когда купил.
-          </div>
+            {tr('На 7 дней по твоему плану')}{data.gainer ? tr(', гейнер — «{0}»', data.gainer) : ''}{tr('. Нажимай на продукт, когда купил.')}</div>
           {data.groups.map((g) => (
             <section key={g.name} className="col" style={{ gap: 6 }} aria-label={g.name}>
               <b className="small" style={{ color: 'var(--ink2)' }}>{g.name}</b>
@@ -121,11 +120,10 @@ export function ShoppingSheet({ open, onClose }: { open: boolean; onClose: () =>
             </section>
           ))}
           <div className="small muted num" style={{ textAlign: 'center' }}>
-            {done === total ? 'Всё куплено 🎉' : `Куплено ${done} из ${total}`}
+            {done === total ? tr('Всё куплено 🎉') : tr('Куплено {0} из {1}', done, total)}
           </div>
           <button className="btn btn-primary" disabled={sending} onClick={send}>
-            {sending ? <Spinner /> : <I.send />} Отправить список в чат
-          </button>
+            {sending ? <Spinner /> : <I.send />} {tr('Отправить список в чат')}</button>
         </>
       )}
     </Sheet>

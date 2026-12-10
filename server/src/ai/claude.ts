@@ -9,6 +9,7 @@ import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { localDate } from '../core/time.js';
 import { geminiErrorText, geminiJson, geminiResetAt } from './gemini.js';
+import { lang, tr } from '../i18n.js';
 
 /** Еда и чат — умная модель, весы — быстрая и дешёвая (как в ТЗ). */
 export const FOOD_MODEL = 'claude-sonnet-5-5';
@@ -72,7 +73,7 @@ export async function analyzeFood(input: { text?: string; image?: ImageInput; qa
     text += '\nПересчитай с учётом ответов. ' + (input.qa.length >= 2 ? 'Больше ничего не спрашивай: question — пустая строка, options — пустой список.' : 'Спроси ещё только если без этого ошибка будет больше 150 ккал.');
   }
   if (config.aiProvider === 'gemini') {
-    return geminiJson([config.geminiModel, config.geminiLiteModel], { system: FOOD_SYSTEM, text, image: input.image, schema: FoodAnalysisSchema });
+    return geminiJson([config.geminiModel, config.geminiLiteModel], { system: FOOD_SYSTEM + aiLangNote(), text, image: input.image, schema: FoodAnalysisSchema });
   }
 
   const content = input.image
@@ -89,7 +90,7 @@ export async function analyzeFood(input: { text?: string; image?: ImageInput; qa
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     output_config: { effort: input.image ? 'medium' : 'low', format: betaZodOutputFormat(FoodAnalysisSchema) },
-    system: FOOD_SYSTEM,
+    system: FOOD_SYSTEM + aiLangNote(),
     messages: [{ role: 'user', content }],
   });
   if (res.stop_reason === 'refusal') return null;
@@ -102,6 +103,10 @@ const ScaleSchema = z.object({
   unit: z.enum(['kg', 'lb']),
   confidence: z.number(),
 });
+
+/** Человек выбрал английский: просим ИИ писать всё, что он увидит, по-английски. */
+export const aiLangNote = () =>
+  lang() === 'en' ? '\n\nОтвечай по-английски: всё, что увидит человек (названия блюд, вопрос, варианты ответа, комментарий, любой текст), пиши на английском.' : '';
 
 const SCALE_SYSTEM = `На фото должен быть дисплей напольных весов. Прочитай число на дисплее.
 unit — "kg", если на дисплее явно не написано lb. confidence от 0 до 1 — насколько ты уверен в цифрах.
@@ -152,19 +157,19 @@ export async function takeAiQuota(userId: number, timezone: string, kind: 'photo
 
 /** Что сказать, когда дневной лимит человека закончился. */
 export function limitText(kind: 'photo' | 'text' | 'chat'): string {
-  if (kind === 'photo') return `На сегодня лимит фото закончился (${config.aiPhotoLimit} в день). Завтра снова можно, а пока добавь еду вручную или из «Моего».`;
-  if (kind === 'text') return `На сегодня лимит ИИ закончился (${config.aiTextLimit} запросов в день). Добавь еду вручную или из «Моего».`;
-  return 'На сегодня лимит вопросов тренеру закончился. Завтра продолжим 💪';
+  if (kind === 'photo') return tr('На сегодня лимит фото закончился ({0} в день). Завтра снова можно, а пока добавь еду вручную или из «Моего».', config.aiPhotoLimit);
+  if (kind === 'text') return tr('На сегодня лимит ИИ закончился ({0} запросов в день). Добавь еду вручную или из «Моего».', config.aiTextLimit);
+  return tr('На сегодня лимит вопросов тренеру закончился. Завтра продолжим 💪');
 }
 
 /** Понятный текст ошибки для человека, без технических подробностей. timezone — чтобы сказать, когда обновится бесплатный лимит. */
 export function aiErrorText(err: unknown, timezone?: string): string {
   const g = geminiErrorText(err, geminiResetAt(timezone));
   if (g) return g;
-  if (err instanceof Anthropic.AuthenticationError) return 'Ключ ИИ не подошёл. Проверь ANTHROPIC_API_KEY в настройках сервера.';
-  if (err instanceof Anthropic.RateLimitError) return 'ИИ сейчас перегружен, попробуй через минуту.';
-  if (err instanceof Anthropic.APIError) return 'ИИ сейчас недоступен, попробуй позже или введи вручную.';
-  return 'Не получилось посчитать. Попробуй ещё раз или введи вручную.';
+  if (err instanceof Anthropic.AuthenticationError) return tr('Ключ ИИ не подошёл. Проверь ANTHROPIC_API_KEY в настройках сервера.');
+  if (err instanceof Anthropic.RateLimitError) return tr('ИИ сейчас перегружен, попробуй через минуту.');
+  if (err instanceof Anthropic.APIError) return tr('ИИ сейчас недоступен, попробуй позже или введи вручную.');
+  return tr('Не получилось посчитать. Попробуй ещё раз или введи вручную.');
 }
 
 /** Тестовый режим (AI_FAKE=1): всегда «плов», первый раз спрашивает про порцию. Цифры выдуманные. */
@@ -173,9 +178,9 @@ function fakeFood(qa: FoodQA[]): FoodAnalysis {
   const k = /полов/.test(a) ? 0.5 : /добав|больш/.test(a) ? 1.4 : 1;
   const r = (n: number) => Math.round(n * 10) / 10;
   const items = [
-    { name: 'Плов', grams: 350 * k, kcal: 665 * k, protein: r(22 * k), fat: r(30 * k), carbs: r(75 * k) },
-    { name: 'Нон, 1 кусок', grams: 100, kcal: 270, protein: 9, fat: 3, carbs: 52 },
-    { name: 'Салат с маслом', grams: 120, kcal: 110, protein: 1.5, fat: 9, carbs: 5 },
+    { name: tr('Плов'), grams: 350 * k, kcal: 665 * k, protein: r(22 * k), fat: r(30 * k), carbs: r(75 * k) },
+    { name: tr('Нон, 1 кусок'), grams: 100, kcal: 270, protein: 9, fat: 3, carbs: 52 },
+    { name: tr('Салат с маслом'), grams: 120, kcal: 110, protein: 1.5, fat: 9, carbs: 5 },
   ];
   const total = items.reduce((s, i) => s + i.kcal, 0);
   const ask = qa.length === 0;
@@ -184,8 +189,8 @@ function fakeFood(qa: FoodQA[]): FoodAnalysis {
     items,
     kcal_min: Math.round(total * 0.85),
     kcal_max: Math.round(total * 1.15),
-    question: ask ? 'Это полная тарелка плова или половина?' : '',
-    options: ask ? ['Полная', 'Половина', 'Большая, с добавкой'] : [],
-    comment: 'Тестовый режим без ИИ: цифры выдуманные, это только проверка камеры.',
+    question: ask ? tr('Это полная тарелка плова или половина?') : '',
+    options: ask ? [tr('Полная'), tr('Половина'), tr('Большая, с добавкой')] : [],
+    comment: tr('Тестовый режим без ИИ: цифры выдуманные, это только проверка камеры.'),
   };
 }

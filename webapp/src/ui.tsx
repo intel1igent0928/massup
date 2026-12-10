@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useDragControls } from 'motion/react';
 import { haptic, useBackButton } from './tg';
 import { fmt } from './format';
+import { tr } from './i18n';
 
 // ---------- иконки ----------
 const Svg = ({ children, size = 22, stroke = 2 }: { children: ReactNode; size?: number; stroke?: number }) => (
@@ -82,7 +83,7 @@ export function Stepper({ value, onChange, step, min, max, format = String, suff
   const set = (v: number) => onChange(Math.min(max, Math.max(min, Math.round(v / step) * step)));
   return (
     <div className="between card" style={{ padding: 10, borderRadius: 20 }}>
-      <button className="icon-btn" style={{ background: 'var(--card)' }} aria-label={`${label}: меньше`} onClick={() => set(value - step)}>
+      <button className="icon-btn" style={{ background: 'var(--card)' }} aria-label={tr('{0}: меньше', label)} onClick={() => set(value - step)}>
         <I.minus />
       </button>
       <div style={{ textAlign: 'center' }}>
@@ -92,7 +93,7 @@ export function Stepper({ value, onChange, step, min, max, format = String, suff
         </motion.div>
         <div className="tiny muted">{label}</div>
       </div>
-      <button className="icon-btn" style={{ background: 'var(--card)' }} aria-label={`${label}: больше`} onClick={() => set(value + step)}>
+      <button className="icon-btn" style={{ background: 'var(--card)' }} aria-label={tr('{0}: больше', label)} onClick={() => set(value + step)}>
         <I.plus />
       </button>
     </div>
@@ -139,7 +140,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
               <div className="sheet-handle" />
               <div className="sheet-head">
                 <h2 className="h2">{title}</h2>
-                <button className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+                <button className="icon-btn" aria-label={tr('Закрыть')} onClick={onClose}>
                   <I.x size={20} />
                 </button>
               </div>
@@ -164,7 +165,7 @@ export function Picker<T extends string | number>({ title, value, options, onCha
     <>
       <button type="button" className="picker" aria-haspopup="dialog" aria-label={title} onClick={() => (haptic.tap(), setOpen(true))}>
         <span className="col" style={{ gap: 0, minWidth: 0 }}>
-          <b>{cur?.label ?? 'Выбрать'}</b>
+          <b>{cur?.label ?? tr('Выбрать')}</b>
           {cur?.hint && <span className="tiny muted">{cur.hint}</span>}
         </span>
         <span className="picker-arrow">
@@ -232,7 +233,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export const Spinner = () => <span className="spinner" aria-label="Загрузка" />;
+export const Spinner = () => <span className="spinner" aria-label={tr('Загрузка')} />;
 
 /** Сообщение об ошибке с кнопкой «Повторить». */
 export function ErrorBox({ text, onRetry }: { text: string; onRetry?: () => void }) {
@@ -241,8 +242,7 @@ export function ErrorBox({ text, onRetry }: { text: string; onRetry?: () => void
       <b style={{ color: 'var(--red)' }}>{text}</b>
       {onRetry && (
         <button className="btn btn-sm btn-ghost" style={{ background: 'var(--card)', alignSelf: 'flex-start' }} onClick={onRetry}>
-          Повторить
-        </button>
+          {tr('Повторить')}</button>
       )}
     </div>
   );

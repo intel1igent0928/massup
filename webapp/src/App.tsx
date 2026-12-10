@@ -10,16 +10,17 @@ import { ProgressScreen } from './screens/Progress';
 import { Coach } from './screens/Coach';
 import { Settings } from './screens/Settings';
 import { Camera, type Shot } from './screens/Camera';
+import { lang, saveLang, tr } from './i18n';
 
 type Tab = 'today' | 'coach' | 'camera' | 'progress' | 'settings';
 
 // «Камера» стоит посередине и выглядит как большая круглая кнопка.
 const TABS: { id: Tab; label: string; icon: (p: { size?: number }) => React.ReactNode }[] = [
-  { id: 'today', label: 'Сегодня', icon: I.home },
-  { id: 'coach', label: 'Тренер', icon: I.chat },
-  { id: 'camera', label: 'Камера', icon: I.camera },
-  { id: 'progress', label: 'Прогресс', icon: I.chart },
-  { id: 'settings', label: 'Настройки', icon: I.gear },
+  { id: 'today', label: tr('Сегодня'), icon: I.home },
+  { id: 'coach', label: tr('Тренер'), icon: I.chat },
+  { id: 'camera', label: tr('Камера'), icon: I.camera },
+  { id: 'progress', label: tr('Прогресс'), icon: I.chart },
+  { id: 'settings', label: tr('Настройки'), icon: I.gear },
 ];
 
 export function App() {
@@ -34,7 +35,14 @@ export function App() {
 
   const load = useCallback(() => {
     setErr('');
-    api<Me>('/me').then(setMe, (e: Error) => setErr(e.message));
+    api<Me>('/me').then(
+      (m) => {
+        // Язык хранится на сервере: его меняют в анкете, в настройках и в боте (/language). Другой — переключаемся.
+        if (m.user.lang && m.user.lang !== lang) return saveLang(m.user.lang);
+        setMe(m);
+      },
+      (e: Error) => setErr(e.message),
+    );
   }, []);
   useEffect(load, [load]);
 
@@ -46,7 +54,7 @@ export function App() {
         <div className="screen" style={{ justifyContent: 'center' }}>
           <h1 className="h1">MassUp</h1>
           <ErrorBox text={err} onRetry={load} />
-          {!inTelegram && <div className="small muted">Похоже, приложение открыто не из Telegram. Открой его кнопкой в боте.</div>}
+          {!inTelegram && <div className="small muted">{tr('Похоже, приложение открыто не из Telegram. Открой его кнопкой в боте.')}</div>}
         </div>
       </div>
     );
@@ -96,7 +104,7 @@ export function App() {
           if (f) setShot({ file: f, n: Date.now() });
         }}
       />
-      <nav className="tabbar" aria-label="Разделы">
+      <nav className="tabbar" aria-label={tr('Разделы')}>
         <div className="tabbar-inner">
           {TABS.map((t) =>
             t.id === 'camera' ? (
@@ -104,7 +112,7 @@ export function App() {
                 key={t.id}
                 className={`tab tab-cam ${tab === t.id ? 'on' : ''}`}
                 aria-current={tab === t.id ? 'page' : undefined}
-                aria-label="Камера: сфоткать еду"
+                aria-label={tr('Камера: сфоткать еду')}
                 onClick={() => {
                   haptic.tap();
                   setTab('camera');

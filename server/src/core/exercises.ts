@@ -34,8 +34,11 @@ export const EXERCISE_CATALOG: ExerciseGroup[] = [
   },
 ];
 
+/** Все упражнения каталога (по-русски, это ключи перевода). */
+export const EXERCISE_NAMES = EXERCISE_CATALOG.flatMap((g) => g.items);
+
 /** Упражнения со своим весом: по умолчанию без отягощения. */
-export const isBodyweight = (name: string) => /подтяг|отжим|брусь|скручив|в висе|гиперэкст|ролик/i.test(name);
+export const isBodyweight = (name: string) => /подтяг|отжим|брусь|скручив|в висе|гиперэкст|ролик|pull-?up|chin-?up|push-?up|\bdips?\b|crunch|hanging|hyperextension|ab wheel/i.test(name);
 
 /** «жим лёжа » → «Жим лёжа». */
 export const exerciseName = (s: string) => {

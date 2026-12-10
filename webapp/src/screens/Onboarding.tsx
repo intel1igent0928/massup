@@ -5,15 +5,16 @@ import { api, type Me, type Plan, type StepsLevel, type User } from '../api';
 import { addDays, dateDayMonth, daysBetween, fmt, kg, nextSummer, plural, tzOptions } from '../format';
 import { haptic } from '../tg';
 import { Bar, CountUp, ErrorBox, I, Picker, Spinner, Stepper } from '../ui';
+import { lang, saveLang, tr, type Lang } from '../i18n';
 
 const STEPS = ['hello', 'sex', 'body', 'weight', 'date', 'activity', 'food', 'schedule', 'plan'] as const;
 type Step = (typeof STEPS)[number];
 
 const STEPS_OPTIONS: { value: StepsLevel; title: string; sub: string }[] = [
-  { value: 'low', title: 'Мало', sub: 'до 5 тысяч шагов в день' },
-  { value: 'mid', title: 'Средне', sub: '5–10 тысяч шагов' },
-  { value: 'high', title: 'Много', sub: '10–14 тысяч шагов' },
-  { value: 'very', title: 'Очень много', sub: '15 тысяч и больше' },
+  { value: 'low', title: tr('Мало'), sub: tr('до 5 тысяч шагов в день') },
+  { value: 'mid', title: tr('Средне'), sub: tr('5–10 тысяч шагов') },
+  { value: 'high', title: tr('Много'), sub: tr('10–14 тысяч шагов') },
+  { value: 'very', title: tr('Очень много'), sub: tr('15 тысяч и больше') },
 ];
 
 
@@ -103,6 +104,17 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
     }
   };
 
+  /** Язык выбирают на первом экране: сохраняем у себя и на сервере (для бота) и перезапускаем на новом языке. */
+  const pickLang = (l: Lang) => {
+    haptic.select();
+    if (l === lang) return;
+    setErr('');
+    api('/lang', { body: { lang: l } }).then(
+      () => saveLang(l),
+      (e: Error) => setErr(e.message),
+    );
+  };
+
   const weeks = Math.max(1, Math.round(daysBetween(today, d.targetDate) / 7));
   const gain = d.targetWeight - d.weight;
   const canNext = step !== 'weight' || gain > 0;
@@ -113,55 +125,75 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
     case 'hello':
       body = (
         <>
-          <motion.div initial={{ scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-            style={{ width: 88, height: 88, borderRadius: 28, background: 'var(--blue)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, fontWeight: 900 }}>
-            M↑
-          </motion.div>
-          <Title sub="Пара минут на вопросы — и я посчитаю твою норму калорий, белок и реальный темп до цели.">Наберём массу, а не живот</Title>
-          {[
-            ['Норма и план под тебя', 'с честной проверкой: успеешь к сроку или нет'],
-            ['Напоминания в боте', 'когда поесть и что именно, с кнопками ✅ ❌ ⏰'],
-            ['ИИ считает еду', 'по фото тарелки или по словам «плов и 2 нона»'],
-          ].map(([t, s], k) => (
-            <motion.div key={t} className="row card" style={{ padding: 14 }} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + k * 0.08 }}>
-              <span style={{ width: 36, height: 36, borderRadius: 12, background: ['var(--blue-soft)', 'var(--orange-soft)', 'var(--violet-soft)'][k], color: ['var(--blue)', 'var(--orange)', 'var(--violet)'][k], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                {[<I.chart key="a" />, <I.clock key="b" />, <I.spark key="c" />][k]}
-              </span>
-              <div>
-                <b>{t}</b>
-                <div className="small muted">{s}</div>
+          <div className="row" style={{ gap: 14, alignItems: 'center' }}>
+            <motion.img
+              src="/logo.png"
+              alt=""
+              width={72}
+              height={72}
+              initial={{ scale: 0.6, rotate: -12, opacity: 0 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+              style={{ borderRadius: 22, flexShrink: 0, boxShadow: '0 10px 24px -10px var(--blue)' }}
+            />
+            <div>
+              <div style={{ fontWeight: 900, fontSize: 22, lineHeight: 1.1 }}>MassUp</div>
+              <div className="small muted">{tr('тренер для набора массы')}</div>
+            </div>
+          </div>
+          <Title sub={tr('Пара минут на вопросы — и я посчитаю твою норму калорий, белок и реальный темп до цели.')}>{tr('Наберём массу, а не живот')}</Title>
+          <div className="col" style={{ gap: 10, marginTop: 2 }}>
+            <div style={{ fontWeight: 800 }}>Язык / Language</div>
+            <Option on={lang === 'ru'} onClick={() => pickLang('ru')} title="Русский" />
+            <Option on={lang === 'en'} onClick={() => pickLang('en')} title="English" />
+            {err && <ErrorBox text={err} />}
+          </div>
+          <div className="card col" style={{ gap: 14, padding: 16 }}>
+            {[
+              [tr('Норма и план под тебя'), tr('с честной проверкой: успеешь к сроку или нет')],
+              [tr('Напоминания в боте'), tr('когда поесть и что именно, с кнопками ✅ ❌ ⏰')],
+              [tr('ИИ считает еду'), tr('по фото тарелки или по словам «плов и 2 нона»')],
+            ].map(([t, s], k) => (
+              <div key={t} className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+                <span style={{ width: 32, height: 32, borderRadius: 10, background: ['var(--blue-soft)', 'var(--orange-soft)', 'var(--violet-soft)'][k], color: ['var(--blue)', 'var(--orange)', 'var(--violet)'][k], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  {[<I.chart key="a" size={18} />, <I.clock key="b" size={18} />, <I.spark key="c" size={18} />][k]}
+                </span>
+                <div>
+                  <b>{t}</b>
+                  <div className="small muted">{s}</div>
+                </div>
               </div>
-            </motion.div>
-          ))}
+            ))}
+          </div>
         </>
       );
       break;
     case 'sex':
       body = (
         <>
-          <Title sub="Нужно для формулы обмена веществ.">Кто ты?</Title>
-          <Option on={d.sex === 'm'} onClick={() => { set({ sex: 'm' }); go(i + 1); }} title="Парень" />
-          <Option on={d.sex === 'f'} onClick={() => { set({ sex: 'f' }); go(i + 1); }} title="Девушка" />
+          <Title sub={tr('Нужно для формулы обмена веществ.')}>{tr('Кто ты?')}</Title>
+          <Option on={d.sex === 'm'} onClick={() => { set({ sex: 'm' }); go(i + 1); }} title={tr('Парень')} />
+          <Option on={d.sex === 'f'} onClick={() => { set({ sex: 'f' }); go(i + 1); }} title={tr('Девушка')} />
         </>
       );
       break;
     case 'body':
       body = (
         <>
-          <Title>Возраст и рост</Title>
-          <Stepper label="лет" value={d.age} onChange={(v) => set({ age: v })} step={1} min={14} max={80} />
-          <Stepper label="рост" suffix="см" value={d.heightCm} onChange={(v) => set({ heightCm: v })} step={1} min={130} max={225} />
+          <Title>{tr('Возраст и рост')}</Title>
+          <Stepper label={tr('лет')} value={d.age} onChange={(v) => set({ age: v })} step={1} min={14} max={80} />
+          <Stepper label={tr('рост')} suffix={tr('см')} value={d.heightCm} onChange={(v) => set({ heightCm: v })} step={1} min={130} max={225} />
         </>
       );
       break;
     case 'weight':
       body = (
         <>
-          <Title sub="Взвешивайся утром натощак — так точнее.">Вес сейчас и цель</Title>
-          <Stepper label="вес сейчас" suffix="кг" value={d.weight} onChange={(v) => set({ weight: v })} step={0.5} min={35} max={200} format={(n) => kg(n)} />
-          <Stepper label="хочу весить" suffix="кг" value={d.targetWeight} onChange={(v) => set({ targetWeight: v })} step={0.5} min={35} max={220} format={(n) => kg(n)} />
+          <Title sub={tr('Взвешивайся утром натощак — так точнее.')}>{tr('Вес сейчас и цель')}</Title>
+          <Stepper label={tr('вес сейчас')} suffix={tr('кг')} value={d.weight} onChange={(v) => set({ weight: v })} step={0.5} min={35} max={200} format={(n) => kg(n)} />
+          <Stepper label={tr('хочу весить')} suffix={tr('кг')} value={d.targetWeight} onChange={(v) => set({ targetWeight: v })} step={0.5} min={35} max={220} format={(n) => kg(n)} />
           <motion.div key={gain} initial={{ scale: 0.9 }} animate={{ scale: 1 }} className="pill" style={{ alignSelf: 'center', background: gain > 0 ? 'var(--green-soft)' : 'var(--red-soft)', color: gain > 0 ? 'var(--green)' : 'var(--red)', fontSize: 15, padding: '8px 14px' }}>
-            {gain > 0 ? `Набрать +${kg(gain)} кг` : 'Цель должна быть больше текущего веса'}
+            {gain > 0 ? tr('Набрать +{0} кг', kg(gain)) : tr('Цель должна быть больше текущего веса')}
           </motion.div>
         </>
       );
@@ -169,13 +201,13 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
     case 'date':
       body = (
         <>
-          <Title sub={`Это ${weeks} ${plural(weeks, 'неделя', 'недели', 'недель')}. Проверю, реально ли.`}>К какому сроку?</Title>
+          <Title sub={tr('Это {0} {1}. Проверю, реально ли.', weeks, plural(weeks, tr('неделя'), tr('недели'), tr('недель')))}>{tr('К какому сроку?')}</Title>
           <div className="chips" style={{ flexWrap: 'wrap' }}>
             {[
-              ['К лету', nextSummer(today)],
-              ['Через 3 месяца', addDays(today, 91)],
-              ['Через полгода', addDays(today, 182)],
-              ['Через год', addDays(today, 365)],
+              [tr('К лету'), nextSummer(today)],
+              [tr('Через 3 месяца'), addDays(today, 91)],
+              [tr('Через полгода'), addDays(today, 182)],
+              [tr('Через год'), addDays(today, 365)],
             ].map(([t, v]) => (
               <button key={t} className={`chip ${d.targetDate === v ? 'on' : ''}`} onClick={() => { set({ targetDate: v }); haptic.select(); }}>
                 {t}
@@ -183,7 +215,7 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
             ))}
           </div>
           <label>
-            <span className="label">Или своя дата</span>
+            <span className="label">{tr('Или своя дата')}</span>
             <input type="date" value={d.targetDate} min={addDays(today, 14)} onChange={(e) => e.target.value && set({ targetDate: e.target.value })} />
           </label>
         </>
@@ -192,11 +224,11 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
     case 'activity':
       body = (
         <>
-          <Title sub="Шаги сильно влияют на расход калорий.">Сколько ходишь?</Title>
+          <Title sub={tr('Шаги сильно влияют на расход калорий.')}>{tr('Сколько ходишь?')}</Title>
           {STEPS_OPTIONS.map((o) => (
             <Option key={o.value} on={d.stepsLevel === o.value} onClick={() => { set({ stepsLevel: o.value }); haptic.select(); }} title={o.title} sub={o.sub} />
           ))}
-          <span className="label" style={{ marginTop: 8 }}>Тренировок в неделю</span>
+          <span className="label" style={{ marginTop: 8 }}>{tr('Тренировок в неделю')}</span>
           <div className="chips">
             {[0, 1, 2, 3, 4, 5, 6].map((n) => (
               <button key={n} className={`chip ${d.workoutsPerWeek === n ? 'on' : ''}`} style={{ minWidth: 48, justifyContent: 'center' }} onClick={() => { set({ workoutsPerWeek: n }); haptic.select(); }}>
@@ -210,12 +242,12 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
     case 'food':
       body = (
         <>
-          <Title sub="Если утром не лезет, поставлю на завтрак что-то лёгкое: пить легче, чем есть.">Аппетит утром</Title>
-          <Option on={d.morningAppetite} onClick={() => set({ morningAppetite: true })} title="Ем нормально" />
-          <Option on={!d.morningAppetite} onClick={() => set({ morningAppetite: false })} title="Утром не хочется" />
+          <Title sub={tr('Если утром не лезет, поставлю на завтрак что-то лёгкое: пить легче, чем есть.')}>{tr('Аппетит утром')}</Title>
+          <Option on={d.morningAppetite} onClick={() => set({ morningAppetite: true })} title={tr('Ем нормально')} />
+          <Option on={!d.morningAppetite} onClick={() => set({ morningAppetite: false })} title={tr('Утром не хочется')} />
           <label>
-            <span className="label">Что не ешь или аллергия (если есть)</span>
-            <textarea value={d.restrictions} maxLength={300} placeholder="Например: не пью молоко" onChange={(e) => set({ restrictions: e.target.value })} />
+            <span className="label">{tr('Что не ешь или аллергия (если есть)')}</span>
+            <textarea value={d.restrictions} maxLength={300} placeholder={tr('Например: не пью молоко')} onChange={(e) => set({ restrictions: e.target.value })} />
           </label>
         </>
       );
@@ -223,20 +255,20 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
     case 'schedule':
       body = (
         <>
-          <Title sub="Под это подстрою напоминания. Ночью писать не буду.">Режим дня</Title>
+          <Title sub={tr('Под это подстрою напоминания. Ночью писать не буду.')}>{tr('Режим дня')}</Title>
           <div className="row">
             <label className="grow">
-              <span className="label">Встаю</span>
+              <span className="label">{tr('Встаю')}</span>
               <input type="time" value={d.wakeTime} onChange={(e) => e.target.value && set({ wakeTime: e.target.value })} />
             </label>
             <label className="grow">
-              <span className="label">Ложусь</span>
+              <span className="label">{tr('Ложусь')}</span>
               <input type="time" value={d.sleepTime} onChange={(e) => e.target.value && set({ sleepTime: e.target.value })} />
             </label>
           </div>
           <div>
-            <span className="label">Часовой пояс</span>
-            <Picker title="Часовой пояс" value={d.timezone} options={tzOptions(d.timezone)} onChange={(tz) => set({ timezone: tz })} />
+            <span className="label">{tr('Часовой пояс')}</span>
+            <Picker title={tr('Часовой пояс')} value={d.timezone} options={tzOptions(d.timezone)} onChange={(tz) => set({ timezone: tz })} />
           </div>
         </>
       );
@@ -244,62 +276,58 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
     case 'plan':
       body = (
         <>
-          <Title>Твой план</Title>
+          <Title>{tr('Твой план')}</Title>
           {err && <ErrorBox text={err} />}
           {!plan && !err && (
             <div className="row muted" style={{ justifyContent: 'center', padding: 40 }}>
-              <Spinner /> Считаю…
-            </div>
+              <Spinner /> {tr('Считаю…')}</div>
           )}
           {plan && (
             <>
               <motion.div className="goal-card" initial={{ scale: 0.94, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 20 }}>
-                <div className="sub small" style={{ fontWeight: 700 }}>Есть в день</div>
+                <div className="sub small" style={{ fontWeight: 700 }}>{tr('Есть в день')}</div>
                 <div style={{ fontSize: 48, fontWeight: 900, lineHeight: 1.05 }}>
-                  <CountUp value={plan.kcal} duration={1.1} /> <span style={{ fontSize: 20 }}>ккал</span>
+                  <CountUp value={plan.kcal} duration={1.1} /> <span style={{ fontSize: 20 }}>{tr('ккал')}</span>
                 </div>
                 <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
                   {[
-                    ['Белок', plan.protein],
-                    ['Жиры', plan.fat],
-                    ['Углеводы', plan.carbs],
+                    [tr('Белок'), plan.protein],
+                    [tr('Жиры'), plan.fat],
+                    [tr('Углеводы'), plan.carbs],
                   ].map(([t, v]) => (
                     <span key={t} className="pill" style={{ background: 'rgba(255,255,255,.18)', color: '#fff' }}>
-                      {t} {v} г
-                    </span>
+                      {t} {v} {tr('г')}</span>
                   ))}
                 </div>
               </motion.div>
               <div className="card small col" style={{ gap: 6 }}>
-                <div>Расход сейчас ≈ <b>{fmt(plan.tdee)} ккал</b>. Сверху <b>+{fmt(plan.surplus)}</b> на рост мышц.</div>
-                <div>Темп: <b>+{kg(plan.rate, 2)} кг в неделю</b>, {Math.round(plan.weeks)} {plural(Math.round(plan.weeks), 'неделя', 'недели', 'недель')} до {dateDayMonth(d.targetDate)}.</div>
+                <div>{tr('Расход сейчас ≈')}{' '}<b>{fmt(plan.tdee)} {tr('ккал')}</b>{tr('. Сверху')}{' '}<b>+{fmt(plan.surplus)}</b> {tr('на рост мышц.')}</div>
+                <div>{tr('Темп:')}{' '}<b>+{kg(plan.rate, 2)} {tr('кг в неделю')}</b>, {Math.round(plan.weeks)} {plural(Math.round(plan.weeks), tr('неделя'), tr('недели'), tr('недель'))} {tr('до')}{' '}{dateDayMonth(d.targetDate)}.</div>
               </div>
               {plan.verdict === 'ok' && (
                 <motion.div className="card" style={{ background: 'var(--green-soft)' }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-                  <b style={{ color: 'var(--green)' }}>Реальный темп для сухого набора 👍</b>
-                  <div className="small">Немного жира при наборе — это нормально. Будем следить за талией.</div>
+                  <b style={{ color: 'var(--green)' }}>{tr('Реальный темп для сухого набора 👍')}</b>
+                  <div className="small">{tr('Немного жира при наборе — это нормально. Будем следить за талией.')}</div>
                 </motion.div>
               )}
               {plan.verdict !== 'ok' && (
                 <motion.div className="card col" style={{ background: plan.verdict === 'bad' ? 'var(--red-soft)' : 'var(--yellow-soft)' }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
                   <b style={{ color: plan.verdict === 'bad' ? 'var(--red)' : 'var(--yellow-ink)' }}>
-                    {plan.verdict === 'bad' ? 'Слишком быстро: так пойдёт в живот' : 'Быстровато: будет больше жира'}
+                    {plan.verdict === 'bad' ? tr('Слишком быстро: так пойдёт в живот') : tr('Быстровато: будет больше жира')}
                   </b>
-                  <div className="small">Нормальный темп — до 0,5 кг в неделю. Выбери, что важнее:</div>
+                  <div className="small">{tr('Нормальный темп — до 0,5 кг в неделю. Выбери, что важнее:')}</div>
                   <button className="btn btn-sm" style={{ background: 'var(--card)', width: '100%', justifyContent: 'flex-start' }} onClick={() => set({ targetDate: plan.realisticDate })}>
-                    {kg(d.targetWeight)} кг, но к {dateDayMonth(plan.realisticDate)}
+                    {kg(d.targetWeight)} {tr('кг, но к')}{' '}{dateDayMonth(plan.realisticDate)}
                   </button>
                   <button className="btn btn-sm" style={{ background: 'var(--card)', width: '100%', justifyContent: 'flex-start' }} onClick={() => set({ targetWeight: Math.max(d.weight + 0.5, plan.realisticWeight) })}>
-                    {dateDayMonth(d.targetDate)}, но цель {kg(plan.realisticWeight)} кг
-                  </button>
+                    {dateDayMonth(d.targetDate)}{tr(', но цель')}{' '}{kg(plan.realisticWeight)} {tr('кг')}</button>
                   {plan.verdict === 'warn' && (
                     <button className="btn btn-sm" style={{ background: keepFast ? 'var(--ink)' : 'var(--card)', color: keepFast ? 'var(--on-ink)' : 'var(--ink)', width: '100%', justifyContent: 'flex-start' }} onClick={() => setKeepFast((v) => !v)}>
-                      Оставить как есть
-                    </button>
+                      {tr('Оставить как есть')}</button>
                   )}
                 </motion.div>
               )}
-              <div className="small muted">Напомню поесть 6 раз в день и взвеситься утром. Время и всё остальное меняется в настройках.</div>
+              <div className="small muted">{tr('Напомню поесть 6 раз в день и взвеситься утром. Время и всё остальное меняется в настройках.')}</div>
             </>
           )}
         </>
@@ -313,7 +341,7 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
       <div className="screen" style={{ paddingBottom: 'calc(110px + var(--safe-bottom))' }}>
         <div className="row" style={{ minHeight: 44 }}>
           {i > (editing ? 3 : 0) ? (
-            <button className="icon-btn" aria-label="Назад" onClick={() => go(i - 1)}>
+            <button className="icon-btn" aria-label={tr('Назад')} onClick={() => go(i - 1)}>
               <I.left size={20} />
             </button>
           ) : (
@@ -323,7 +351,7 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
             {i > 0 && <Bar value={i} max={STEPS.length - 1} color="var(--blue)" height={8} />}
           </div>
           {onCancel ? (
-            <button className="btn btn-sm btn-ghost" onClick={onCancel}>Отмена</button>
+            <button className="btn btn-sm btn-ghost" onClick={onCancel}>{tr('Отмена')}</button>
           ) : (
             <span style={{ width: 44 }} />
           )}
@@ -349,11 +377,11 @@ export function Onboarding({ me, editing, onDone, onCancel }: { me: Me; editing:
           <div style={{ maxWidth: 448, margin: '0 auto' }}>
             {last ? (
               <button className="btn btn-primary" disabled={!plan || mustChoose || saving} onClick={save}>
-                {saving ? <Spinner /> : mustChoose ? 'Выбери вариант выше' : editing ? 'Сохранить план' : 'Начинаем 💪'}
+                {saving ? <Spinner /> : mustChoose ? tr('Выбери вариант выше') : editing ? tr('Сохранить план') : tr('Начинаем 💪')}
               </button>
             ) : (
               <button className="btn btn-primary" disabled={!canNext} onClick={() => go(i + 1)}>
-                {i === 0 ? 'Поехали' : 'Дальше'}
+                {i === 0 ? tr('Поехали') : tr('Дальше')}
               </button>
             )}
           </div>

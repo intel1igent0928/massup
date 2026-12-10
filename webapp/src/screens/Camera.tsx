@@ -8,6 +8,7 @@ import { fileToDataUrl } from '../img';
 import { haptic, useBackButton } from '../tg';
 import { I, Sheet, Spinner, useToast } from '../ui';
 import { ItemRow, type Item } from '../sheets/AddFood';
+import { LOCALE, tr } from '../i18n';
 
 export type Shot = { file: File; n: number };
 
@@ -67,25 +68,25 @@ function Corners() {
 function ShotView({ url, text, ratio = '16 / 10', children }: { url: string | null; text?: string; ratio?: string; children?: React.ReactNode }) {
   return (
     <div className="viewfinder" style={{ aspectRatio: ratio }}>
-      {url ? <img src={url} alt="Фото еды" /> : <div style={{ padding: '0 28px', fontSize: 18, fontWeight: 800 }}>{text ? `«${text}»` : ''}</div>}
+      {url ? <img src={url} alt={tr('Фото еды')} /> : <div style={{ padding: '0 28px', fontSize: 18, fontWeight: 800 }}>{text ? `«${text}»` : ''}</div>}
       {children}
     </div>
   );
 }
 
-const timeOf = (iso: string, tz: string) => new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date(iso));
+const timeOf = (iso: string, tz: string) => new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date(iso));
 
 function StatusPill({ scan }: { scan: Scan }) {
   if (scan.status === 'saved') return null;
   const asking = scan.status === 'asking';
   return (
     <span className="pill" style={{ background: asking ? 'var(--violet-soft)' : 'var(--orange-soft)', color: asking ? 'var(--violet)' : 'var(--orange)', padding: '2px 8px', fontSize: 12 }}>
-      {asking ? 'ждёт ответа' : 'не записано'}
+      {asking ? tr('ждёт ответа') : tr('не записано')}
     </span>
   );
 }
 
-const scanTitle = (s: Scan) => (s.analysis?.items.length ? s.analysis.items.slice(0, 3).map((i) => i.name).join(', ') : s.text || 'Еда');
+const scanTitle = (s: Scan) => (s.analysis?.items.length ? s.analysis.items.slice(0, 3).map((i) => i.name).join(', ') : s.text || tr('Еда'));
 
 // ---------- строка истории ----------
 function ScanRow({ scan, tz, onOpen }: { scan: Scan; tz: string; onOpen: () => void }) {
@@ -97,11 +98,11 @@ function ScanRow({ scan, tz, onOpen }: { scan: Scan; tz: string; onOpen: () => v
         <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{scanTitle(scan)}</b>
         <span className="row small muted" style={{ gap: 6 }}>
           {timeOf(scan.createdAt, tz)}
-          {scan.status === 'saved' ? ` · ${scan.slotName ?? 'без приёма'}` : <StatusPill scan={scan} />}
+          {scan.status === 'saved' ? ` · ${scan.slotName ?? tr('без приёма')}` : <StatusPill scan={scan} />}
         </span>
       </span>
       <b className="num" style={{ whiteSpace: 'nowrap' }}>
-        {fmt(scan.kcal)} <span className="tiny muted">ккал</span>
+        {fmt(scan.kcal)} <span className="tiny muted">{tr('ккал')}</span>
       </b>
     </button>
   );
@@ -119,14 +120,14 @@ function ScanSheet({ scan, tz, onClose, onContinue, onRepeat, onDelete }: { scan
         <>
           {scan.hasPhoto && (
             <div style={{ borderRadius: 'var(--r-md)', overflow: 'hidden', aspectRatio: '4 / 3', background: 'var(--surface)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {url ? <img src={url} alt="Фото еды" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Spinner />}
+              {url ? <img src={url} alt={tr('Фото еды')} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Spinner />}
             </div>
           )}
           <div className="row" style={{ justifyContent: 'space-between' }}>
-            <span className="small muted">{scan.status === 'saved' ? `Записано в «${scan.slotName ?? 'без приёма'}»` : 'Ещё не записано в день'}</span>
+            <span className="small muted">{scan.status === 'saved' ? tr('Записано в «{0}»', scan.slotName ?? tr('без приёма')) : tr('Ещё не записано в день')}</span>
             <StatusPill scan={scan} />
           </div>
-          {scan.text && <div className="small">Ты написал: «{scan.text}»</div>}
+          {scan.text && <div className="small">{tr('Ты написал: «')}{scan.text}»</div>}
           {scan.qa.map((x, i) => (
             <div key={i} className="small">
               <span className="muted">{x.q}</span> <b>{x.a}</b>
@@ -137,33 +138,30 @@ function ScanSheet({ scan, tz, onClose, onContinue, onRepeat, onDelete }: { scan
               {items.map((i, n) => (
                 <div key={n} className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
                   <span>
-                    {i.name} {i.grams > 0 && <span className="tiny muted">{fmt(i.grams)} г</span>}
+                    {i.name} {i.grams > 0 && <span className="tiny muted">{fmt(i.grams)} {tr('г')}</span>}
                   </span>
                   <span className="small num" style={{ whiteSpace: 'nowrap' }}>
-                    {fmt(i.kcal)} ккал · {fmt(i.protein)} г белка
-                  </span>
+                    {fmt(i.kcal)} {tr('ккал ·')}{' '}{fmt(i.protein)} {tr('г белка')}</span>
                 </div>
               ))}
               <div className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--line)', paddingTop: 8 }}>
-                <b>Итого</b>
+                <b>{tr('Итого')}</b>
                 <b className="num">
-                  {fmt(scan.kcal)} ккал · {fmt(scan.protein)} г белка
-                </b>
+                  {fmt(scan.kcal)} {tr('ккал ·')}{' '}{fmt(scan.protein)} {tr('г белка')}</b>
               </div>
             </div>
           )}
           {scan.analysis?.comment && <div className="ai-bubble small">{scan.analysis.comment}</div>}
           {scan.status === 'saved' ? (
             <button className="btn btn-soft" onClick={() => onRepeat(scan)}>
-              Съел то же самое ещё раз
-            </button>
+              {tr('Съел то же самое ещё раз')}</button>
           ) : (
             <button className="btn btn-primary" onClick={() => onContinue(scan)}>
-              {scan.status === 'asking' ? 'Ответить на вопрос' : 'Записать в приём пищи'}
+              {scan.status === 'asking' ? tr('Ответить на вопрос') : tr('Записать в приём пищи')}
             </button>
           )}
           <button className="btn btn-danger" onClick={() => (confirm ? onDelete(scan) : setConfirm(true))}>
-            {confirm ? 'Точно удалить? Еда в дне останется' : 'Удалить из истории'}
+            {confirm ? tr('Точно удалить? Еда в дне останется') : tr('Удалить из истории')}
           </button>
         </>
       )}
@@ -233,7 +231,7 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
   async function runPhoto(file: File) {
     setLocalUrl(URL.createObjectURL(file));
     setWriting(false);
-    setPhase({ kind: 'busy', label: 'Смотрю, что на тарелке…' });
+    setPhase({ kind: 'busy', label: tr('Смотрю, что на тарелке…') });
     try {
       const image = await fileToDataUrl(file);
       show(await api<Scan>('/scans', { body: { image } }));
@@ -248,7 +246,7 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
     const t = text.trim();
     if (!t) return;
     setLocalUrl(null);
-    setPhase({ kind: 'busy', label: 'Считаю…' });
+    setPhase({ kind: 'busy', label: tr('Считаю…') });
     try {
       show(await api<Scan>('/scans', { body: { text: t } }));
       setText('');
@@ -261,7 +259,7 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
 
   async function answer(scan: Scan, a: string) {
     haptic.tap();
-    setPhase({ kind: 'busy', label: a ? 'Пересчитываю с твоим ответом…' : 'Считаю как есть…' });
+    setPhase({ kind: 'busy', label: a ? tr('Пересчитываю с твоим ответом…') : tr('Считаю как есть…') });
     try {
       show(await api<Scan>(`/scans/${scan.id}/answer`, { body: { answer: a } }));
     } catch (e) {
@@ -293,7 +291,7 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
 
   const groups = useMemo(() => {
     const today = day?.date ?? me.today;
-    const label = (d: string) => (d === today ? 'Сегодня' : d === addDays(today, -1) ? 'Вчера' : dateDayMonth(d));
+    const label = (d: string) => (d === today ? tr('Сегодня') : d === addDays(today, -1) ? tr('Вчера') : dateDayMonth(d));
     const out: { label: string; scans: Scan[] }[] = [];
     for (const s of scans ?? []) {
       const l = label(s.date);
@@ -309,16 +307,15 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
   };
 
   const history = (
-    <section className="col" aria-label="История снимков" style={{ gap: 4, marginTop: 6 }}>
-      <h2 className="h2">История</h2>
+    <section className="col" aria-label={tr('История снимков')} style={{ gap: 4, marginTop: 6 }}>
+      <h2 className="h2">{tr('История')}</h2>
       {scans == null ? (
         <div style={{ color: 'var(--blue)', padding: 12 }}>
           <Spinner />
         </div>
       ) : scans.length === 0 ? (
         <p className="small muted" style={{ margin: 0 }}>
-          Тут будут все твои снимки еды: что ел, сколько калорий и в какой приём записал.
-        </p>
+          {tr('Тут будут все твои снимки еды: что ел, сколько калорий и в какой приём записал.')}</p>
       ) : (
         groups.map((g) => (
           <div key={g.label} className="col" style={{ gap: 0 }}>
@@ -355,8 +352,7 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
         <ShotView url={shotUrl} text={s.text} />
         <div className="ai-bubble col" style={{ gap: 6 }}>
           <span className="tiny" style={{ color: 'var(--violet)', fontWeight: 800 }}>
-            Хочу уточнить, чтобы посчитать точнее
-          </span>
+            {tr('Хочу уточнить, чтобы посчитать точнее')}</span>
           <b style={{ fontSize: 19, lineHeight: 1.25 }}>{s.question}</b>
         </div>
         {s.options.length > 0 && (
@@ -375,19 +371,17 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
             if (own.trim()) void answer(s, own.trim());
           }}
         >
-          <input value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Или напиши свой ответ" maxLength={200} aria-label="Свой ответ" />
-          <button className="icon-btn" type="submit" aria-label="Ответить" disabled={!own.trim()} style={{ background: 'var(--violet)', color: '#fff' }}>
+          <input value={own} onChange={(e) => setOwn(e.target.value)} placeholder={tr('Или напиши свой ответ')} maxLength={200} aria-label={tr('Свой ответ')} />
+          <button className="icon-btn" type="submit" aria-label={tr('Ответить')} disabled={!own.trim()} style={{ background: 'var(--violet)', color: '#fff' }}>
             <I.send size={20} />
           </button>
         </form>
         {s.analysis && s.analysis.kcalMax > 0 && (
           <p className="small muted" style={{ margin: 0 }}>
-            Пока выходит примерно {fmt(s.analysis.kcalMin)}–{fmt(s.analysis.kcalMax)} ккал.
-          </p>
+            {tr('Пока выходит примерно')}{' '}{fmt(s.analysis.kcalMin)}–{fmt(s.analysis.kcalMax)} {tr('ккал.')}</p>
         )}
         <button className="btn btn-ghost" onClick={() => answer(s, '')}>
-          Не знаю, считай как есть
-        </button>
+          {tr('Не знаю, считай как есть')}</button>
       </>
     );
   } else if (phase.kind === 'result') {
@@ -399,62 +393,60 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
       <>
         <ShotView url={shotUrl} text={s.text} />
         <div className="card col" style={{ background: 'var(--orange-soft)', gap: 2 }}>
-          <span className="small muted">{phase.repeat ? 'Съел то же самое' : 'Примерно на тарелке'}</span>
+          <span className="small muted">{phase.repeat ? tr('Съел то же самое') : tr('Примерно на тарелке')}</span>
           <div className="num" style={{ fontSize: 44, fontWeight: 900, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
-            {fmt(t.kcal)} <span style={{ fontSize: 18 }}>ккал</span>
+            {fmt(t.kcal)} <span style={{ fontSize: 18 }}>{tr('ккал')}</span>
           </div>
           <span className="small">
-            белок <b>{fmt(t.protein)} г</b>
+            {tr('белок')}{' '}<b>{fmt(t.protein)} {tr('г')}</b>
             {!phase.repeat && s.analysis && s.analysis.kcalMax > 0 && (
               <span className="muted">
                 {' '}
-                · ИИ оценил от {fmt(s.analysis.kcalMin)} до {fmt(s.analysis.kcalMax)}
+                {tr('· ИИ оценил от')}{' '}{fmt(s.analysis.kcalMin)} {tr('до')}{' '}{fmt(s.analysis.kcalMax)}
               </span>
             )}
           </span>
         </div>
-        {!phase.repeat && s.qa.length > 0 && <div className="small muted">Ты уточнил: {s.qa.map((x) => x.a).join(', ')}</div>}
+        {!phase.repeat && s.qa.length > 0 && <div className="small muted">{tr('Ты уточнил:')}{' '}{s.qa.map((x) => x.a).join(', ')}</div>}
         {!phase.repeat && s.analysis?.comment && <div className="ai-bubble small">{s.analysis.comment}</div>}
 
         <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}>
-          <h2 className="h2">Что на тарелке</h2>
-          <span className="tiny muted">граммы можно поправить</span>
+          <h2 className="h2">{tr('Что на тарелке')}</h2>
+          <span className="tiny muted">{tr('граммы можно поправить')}</span>
         </div>
         <AnimatePresence initial={false}>
           {items.map((it, n) => (
             <ItemRow key={n} item={it} onChange={(v) => setItems((l) => l.map((x, k) => (k === n ? v : x)))} onRemove={() => setItems((l) => l.filter((_, k) => k !== n))} />
           ))}
         </AnimatePresence>
-        {items.length === 0 && <p className="small muted" style={{ margin: 0 }}>Ты убрал всё. Переснимай или вернись назад.</p>}
+        {items.length === 0 && <p className="small muted" style={{ margin: 0 }}>{tr('Ты убрал всё. Переснимай или вернись назад.')}</p>}
 
-        <h2 className="h2" style={{ marginTop: 4 }}>Это на какой приём?</h2>
-        <div className="slot-pick" role="radiogroup" aria-label="Приём пищи">
+        <h2 className="h2" style={{ marginTop: 4 }}>{tr('Это на какой приём?')}</h2>
+        <div className="slot-pick" role="radiogroup" aria-label={tr('Приём пищи')}>
           {slots.map((x) => (
             <button key={x.id} role="radio" aria-checked={slotId === x.id} className={`slot-opt ${slotId === x.id ? 'on' : ''}`} onClick={() => (haptic.select(), setSlotId(x.id))}>
               <b>{x.name}</b>
               <span className="tiny muted">
                 {x.time}
-                {x.status === 'done' ? ' · уже ел' : ''}
+                {x.status === 'done' ? tr(' · уже ел') : ''}
               </span>
             </button>
           ))}
           <button role="radio" aria-checked={slotId == null} className={`slot-opt ${slotId == null ? 'on' : ''}`} onClick={() => (haptic.select(), setSlotId(null))}>
-            <b>Без приёма</b>
-            <span className="tiny muted">перекусил вне плана</span>
+            <b>{tr('Без приёма')}</b>
+            <span className="tiny muted">{tr('перекусил вне плана')}</span>
           </button>
         </div>
         <motion.button whileTap={{ scale: 0.97 }} className="btn btn-primary" style={{ minHeight: 56 }} disabled={!items.length || saving} onClick={() => save(s, phase.repeat)}>
-          {saving ? <Spinner /> : slotName ? `Записать в «${slotName}»` : 'Записать без приёма'}
+          {saving ? <Spinner /> : slotName ? tr('Записать в «{0}»', slotName) : tr('Записать без приёма')}
         </motion.button>
         <div className="row">
           {!phase.repeat && (
             <button className="btn btn-ghost" style={{ flex: 1 }} onClick={openCamera}>
-              Переснять
-            </button>
+              {tr('Переснять')}</button>
           )}
-          <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => cancel(phase.repeat ? undefined : 'Снимок в истории, запишешь потом')}>
-            Не записывать
-          </button>
+          <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => cancel(phase.repeat ? undefined : tr('Снимок в истории, запишешь потом'))}>
+            {tr('Не записывать')}</button>
         </div>
       </>
     );
@@ -463,12 +455,11 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
       <>
         <ShotView url={localUrl} ratio="4 / 3" />
         <div className="card col" style={{ background: 'var(--yellow-soft)' }}>
-          <b style={{ fontSize: 18 }}>Не вижу тут еды 🤔</b>
-          <span className="small muted">Сфоткай тарелку поближе и при свете или опиши словами, что съел.</span>
+          <b style={{ fontSize: 18 }}>{tr('Не вижу тут еды 🤔')}</b>
+          <span className="small muted">{tr('Сфоткай тарелку поближе и при свете или опиши словами, что съел.')}</span>
         </div>
         <button className="btn btn-primary" onClick={openCamera}>
-          Переснять
-        </button>
+          {tr('Переснять')}</button>
         <button
           className="btn btn-ghost"
           onClick={() => {
@@ -476,8 +467,7 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
             setWriting(true);
           }}
         >
-          Написать словами
-        </button>
+          {tr('Написать словами')}</button>
       </>
     );
   } else if (phase.kind === 'saved') {
@@ -489,19 +479,16 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
           <span style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--green)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <I.check size={34} />
           </span>
-          <b style={{ fontSize: 22 }}>{phase.slotName ? `Записал в «${phase.slotName}»` : 'Записал без приёма'}</b>
+          <b style={{ fontSize: 22 }}>{phase.slotName ? tr('Записал в «{0}»', phase.slotName) : tr('Записал без приёма')}</b>
           <span className="muted">
-            +{fmt(phase.kcal)} ккал, белок {fmt(phase.protein)} г
-          </span>
-          <span style={{ fontWeight: 800, color: 'var(--green)' }}>{left > 0 ? `Сегодня осталось ${fmt(left)} ккал и ${fmt(pLeft)} г белка` : 'Норма на сегодня добрана 🔥'}</span>
+            +{fmt(phase.kcal)} {tr('ккал, белок')}{' '}{fmt(phase.protein)} {tr('г')}</span>
+          <span style={{ fontWeight: 800, color: 'var(--green)' }}>{left > 0 ? tr('Сегодня осталось {0} ккал и {1} г белка', fmt(left), fmt(pLeft)) : tr('Норма на сегодня добрана 🔥')}</span>
         </motion.div>
         <div className="row">
           <button className="btn btn-primary" style={{ flex: 1 }} onClick={openCamera}>
-            Сфоткать ещё
-          </button>
+            {tr('Сфоткать ещё')}</button>
           <button className="btn btn-ghost" style={{ flex: 1 }} onClick={onGoToday}>
-            На «Сегодня»
-          </button>
+            {tr('На «Сегодня»')}</button>
         </div>
         {history}
       </>
@@ -511,24 +498,20 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
       <>
         {!me.cameraAi && (
           <div className="card small" style={{ background: 'var(--yellow-soft)' }}>
-            ИИ пока не подключён, поэтому считать по фото я не могу. Когда добавишь ключ в .env на сервере, камера заработает. А пока добавляй еду вручную на «Сегодня».
-          </div>
+            {tr('ИИ пока не подключён, поэтому считать по фото я не могу. Когда добавишь ключ в .env на сервере, камера заработает. А пока добавляй еду вручную на «Сегодня».')}</div>
         )}
-        <motion.button whileTap={{ scale: 0.98 }} className="viewfinder" onClick={openCamera} disabled={!me.cameraAi} aria-label="Сфоткать еду">
+        <motion.button whileTap={{ scale: 0.98 }} className="viewfinder" onClick={openCamera} disabled={!me.cameraAi} aria-label={tr('Сфоткать еду')}>
           <Corners />
           <I.camera size={52} />
-          <b style={{ fontSize: 22 }}>Сфоткать еду</b>
+          <b style={{ fontSize: 22 }}>{tr('Сфоткать еду')}</b>
           <span className="small" style={{ opacity: 0.9 }}>
-            посчитаю сам, а если что-то неясно, спрошу
-          </span>
+            {tr('посчитаю сам, а если что-то неясно, спрошу')}</span>
         </motion.button>
         <div className="row">
           <button className="btn btn-ghost btn-sm" style={{ flex: 1, minHeight: 48 }} disabled={!me.cameraAi} onClick={() => gallery.current?.click()}>
-            <I.image size={20} /> Из галереи
-          </button>
+            <I.image size={20} /> {tr('Из галереи')}</button>
           <button className="btn btn-ghost btn-sm" style={{ flex: 1, minHeight: 48 }} disabled={!me.cameraAi} onClick={() => setWriting((w) => !w)}>
-            ✍️ Словами
-          </button>
+            {tr('✍️ Словами')}</button>
         </div>
         <AnimatePresence initial={false}>
           {writing && (
@@ -543,17 +526,15 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
                 void runText();
               }}
             >
-              <textarea rows={2} value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder="Например: тарелка плова и 2 куска нона" aria-label="Что съел" autoFocus />
+              <textarea rows={2} value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder={tr('Например: тарелка плова и 2 куска нона')} aria-label={tr('Что съел')} autoFocus />
               <button className="btn btn-primary" type="submit" disabled={!text.trim()}>
-                Посчитать
-              </button>
+                {tr('Посчитать')}</button>
             </motion.form>
           )}
         </AnimatePresence>
         {me.aiProvider === 'gemini' && (
           <div className="small muted" style={{ textAlign: 'center' }}>
-            Бесплатный ИИ: до {me.photoLimit} фото в день. Фото смотрит Google, так что снимай только еду.
-          </div>
+            {tr('Бесплатный ИИ: до')}{' '}{me.photoLimit} {tr('фото в день. Фото смотрит Google, так что снимай только еду.')}</div>
         )}
         {history}
       </>
@@ -563,9 +544,9 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
   return (
     <div className="screen">
       <div className="row" style={{ justifyContent: 'space-between', minHeight: 44 }}>
-        <h1 className="h1">Камера</h1>
+        <h1 className="h1">{tr('Камера')}</h1>
         {active && (
-          <button className="icon-btn" aria-label="Назад к камере" onClick={() => cancel(phase.kind === 'result' && !phase.repeat ? 'Снимок в истории, запишешь потом' : undefined)}>
+          <button className="icon-btn" aria-label={tr('Назад к камере')} onClick={() => cancel(phase.kind === 'result' && !phase.repeat ? tr('Снимок в истории, запишешь потом') : undefined)}>
             <I.x size={20} />
           </button>
         )}
@@ -601,7 +582,7 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
           try {
             await api(`/scans/${s.id}`, { method: 'DELETE' });
             setScans((l) => l?.filter((x) => x.id !== s.id) ?? l);
-            toast('Убрал из истории');
+            toast(tr('Убрал из истории'));
           } catch (e) {
             toast((e as Error).message);
           }

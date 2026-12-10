@@ -6,6 +6,7 @@ import { kg } from '../format';
 import { fileToDataUrl } from '../img';
 import { haptic } from '../tg';
 import { I, Sheet, Spinner, useToast } from '../ui';
+import { tr } from '../i18n';
 
 export function WeightSheet({ open, onClose, initial, aiEnabled, onSaved }: { open: boolean; onClose: () => void; initial: number; aiEnabled: boolean; onSaved: (s: Summary) => void }) {
   const toast = useToast();
@@ -51,7 +52,7 @@ export function WeightSheet({ open, onClose, initial, aiEnabled, onSaved }: { op
     try {
       const r = await api<{ progress: Summary }>('/weight', { body: { weight: value, source: fromPhoto ? 'photo' : 'manual' } });
       haptic.success();
-      toast(`Записал ${kg(value)} кг ✅`);
+      toast(tr('Записал {0} кг ✅', kg(value)));
       onSaved(r.progress);
     } catch (e) {
       toast((e as Error).message);
@@ -61,17 +62,17 @@ export function WeightSheet({ open, onClose, initial, aiEnabled, onSaved }: { op
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Взвеситься">
-      <div className="small muted">Утром натощак, после туалета. Скачки за день — это вода, я считаю по тренду.</div>
+    <Sheet open={open} onClose={onClose} title={tr('Взвеситься')}>
+      <div className="small muted">{tr('Утром натощак, после туалета. Скачки за день — это вода, я считаю по тренду.')}</div>
       <div className="between card" style={{ padding: 12, borderRadius: 24 }}>
-        <button className="icon-btn" style={{ background: 'var(--card)', width: 52, height: 52 }} aria-label="Минус 100 грамм" onClick={() => bump(-0.1)}>
+        <button className="icon-btn" style={{ background: 'var(--card)', width: 52, height: 52 }} aria-label={tr('Минус 100 грамм')} onClick={() => bump(-0.1)}>
           <I.minus />
         </button>
         <label style={{ textAlign: 'center', flex: 1 }}>
           <input
             value={text}
             inputMode="decimal"
-            aria-label="Вес в килограммах"
+            aria-label={tr('Вес в килограммах')}
             onChange={(e) => {
               setFromPhoto(false);
               setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 5));
@@ -79,27 +80,26 @@ export function WeightSheet({ open, onClose, initial, aiEnabled, onSaved }: { op
             className="num"
             style={{ border: 0, background: 'transparent', textAlign: 'center', fontSize: 44, fontWeight: 900, padding: 0 }}
           />
-          <div className="small muted" style={{ fontWeight: 700 }}>кг</div>
+          <div className="small muted" style={{ fontWeight: 700 }}>{tr('кг')}</div>
         </label>
-        <button className="icon-btn" style={{ background: 'var(--card)', width: 52, height: 52 }} aria-label="Плюс 100 грамм" onClick={() => bump(0.1)}>
+        <button className="icon-btn" style={{ background: 'var(--card)', width: 52, height: 52 }} aria-label={tr('Плюс 100 грамм')} onClick={() => bump(0.1)}>
           <I.plus />
         </button>
       </div>
       {fromPhoto && (
         <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="small" style={{ color: 'var(--green)', fontWeight: 700, textAlign: 'center' }}>
-          Распознал с фото. Проверь, что цифры те же.
-        </motion.div>
+          {tr('Распознал с фото. Проверь, что цифры те же.')}</motion.div>
       )}
       {aiEnabled && (
         <>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && readPhoto(e.target.files[0])} />
           <button className="btn btn-soft" disabled={reading} onClick={() => fileRef.current?.click()}>
-            {reading ? <Spinner /> : <I.camera />} {reading ? 'Читаю цифры…' : 'Сфоткать экран весов'}
+            {reading ? <Spinner /> : <I.camera />} {reading ? tr('Читаю цифры…') : tr('Сфоткать экран весов')}
           </button>
         </>
       )}
       <button className="btn btn-primary" disabled={!valid || saving} onClick={save}>
-        {saving ? <Spinner /> : valid ? `Записать ${kg(value)} кг` : 'Введи вес от 30 до 250'}
+        {saving ? <Spinner /> : valid ? tr('Записать {0} кг', kg(value)) : tr('Введи вес от 30 до 250')}
       </button>
     </Sheet>
   );

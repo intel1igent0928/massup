@@ -5,20 +5,21 @@ import { api, type Day, type DaySlot, type FoodEntry, type SlotStatus } from '..
 import { fmt } from '../format';
 import { haptic } from '../tg';
 import { I, useToast } from '../ui';
+import { tr } from '../i18n';
 
 const NEXT_STATUS: Record<SlotStatus, SlotStatus> = { pending: 'done', done: 'missed', missed: 'pending' };
-const STATUS_LABEL: Record<SlotStatus, string> = { pending: 'не отмечен', done: 'поел', missed: 'пропустил' };
+const STATUS_LABEL: Record<SlotStatus, string> = { pending: tr('не отмечен'), done: tr('поел'), missed: tr('пропустил') };
 
 export function FoodLine({ f, onDelete }: { f: FoodEntry; onDelete: (id: number) => void }) {
   return (
     <motion.div layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="food-line">
       <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {f.name}
-        {f.grams ? <span className="muted">, {Math.round(f.grams)} г</span> : null}
+        {f.grams ? <span className="muted">, {Math.round(f.grams)} {tr('г')}</span> : null}
       </span>
       <span className="num muted" style={{ fontWeight: 700 }}>{fmt(f.kcal)}</span>
       <button
-        aria-label={`Удалить ${f.name}`}
+        aria-label={tr('Удалить {0}', f.name)}
         onClick={(e) => {
           e.stopPropagation();
           onDelete(f.id);
@@ -43,14 +44,14 @@ export function MealRow({ slot, isNext, onStatus, onOpen, onDelete }: { slot: Da
       role="button"
       tabIndex={0}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-      aria-label={`${slot.name} в ${slot.time}: добавить еду`}
+      aria-label={tr('{0} в {1}: добавить еду', slot.name, slot.time)}
     >
       <motion.button
         whileTap={{ scale: 0.85 }}
         className={`meal-status ${slot.status}`}
         disabled={hasFood}
         style={{ opacity: 1 }}
-        aria-label={`${slot.name}: ${STATUS_LABEL[slot.status]}. Нажми, чтобы отметить`}
+        aria-label={tr('{0}: {1}. Нажми, чтобы отметить', slot.name, STATUS_LABEL[slot.status])}
         onClick={(e) => {
           e.stopPropagation();
           onStatus(NEXT_STATUS[slot.status]);
@@ -66,15 +67,15 @@ export function MealRow({ slot, isNext, onStatus, onOpen, onDelete }: { slot: Da
         <div className="between">
           <div className="row" style={{ gap: 8 }}>
             <b style={{ fontSize: 17 }}>{slot.name}</b>
-            {isNext && <span className="pill" style={{ background: 'var(--blue)', color: '#fff', padding: '2px 8px', fontSize: 12 }}>сейчас</span>}
+            {isNext && <span className="pill" style={{ background: 'var(--blue)', color: '#fff', padding: '2px 8px', fontSize: 12 }}>{tr('сейчас')}</span>}
           </div>
           <span className="num" style={{ fontWeight: 800, color: hasFood ? 'var(--ink)' : 'var(--ink3)' }}>
-            {fmt(kcal)} <span className="tiny">ккал</span>
+            {fmt(kcal)} <span className="tiny">{tr('ккал')}</span>
           </span>
         </div>
         {!hasFood && (
           <div className="small muted" style={{ marginTop: 2 }}>
-            {slot.status === 'missed' ? 'Пропущен. Доберём на следующем.' : slot.planText || 'Нажми, чтобы добавить еду'}
+            {slot.status === 'missed' ? tr('Пропущен. Доберём на следующем.') : slot.planText || tr('Нажми, чтобы добавить еду')}
           </div>
         )}
         <AnimatePresence initial={false}>
@@ -128,7 +129,7 @@ export function MealList({ day, nextId, onOpen, actions }: { day: Day; nextId: n
       ))}
       {day.extra.length > 0 && (
         <div className="meal" style={{ flexDirection: 'column', gap: 4 }}>
-          <b>Без приёма</b>
+          <b>{tr('Без приёма')}</b>
           <AnimatePresence initial={false}>
             {day.extra.map((f) => (
               <FoodLine key={f.id} f={f} onDelete={actions.deleteFood} />
@@ -136,7 +137,7 @@ export function MealList({ day, nextId, onOpen, actions }: { day: Day; nextId: n
           </AnimatePresence>
         </div>
       )}
-      {day.slots.length === 0 && <div className="card small muted">Приёмов пищи нет. Добавь их в настройках.</div>}
+      {day.slots.length === 0 && <div className="card small muted">{tr('Приёмов пищи нет. Добавь их в настройках.')}</div>}
     </>
   );
 }

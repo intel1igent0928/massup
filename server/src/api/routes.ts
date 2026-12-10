@@ -7,7 +7,7 @@ import { validateInitData } from '../auth.js';
 import { isValidTimezone, localDate, localHM } from '../core/time.js';
 import { basicPlan, hmToMin } from '../core/calc.js';
 import { INGREDIENTS, isKnownIngredient, recipeTotals } from '../core/foods.js';
-import { ensureUser, PlanInputSchema, previewPlan, ProfileSchema, publicUser, saveProfile, UserError, type FullUser } from '../services/users.js';
+import { ensureUser, PlanInputSchema, previewPlan, ProfileSchema, publicUser, saveProfile, setUserLang, UserError, type FullUser } from '../services/users.js';
 import { addFood, deleteFood, getDay, setSlotStatus } from '../services/day.js';
 import { getProgress, progressSummary } from '../services/weight.js';
 import { adjustmentFor, applyNorm, snoozeAdjustment, topUpFor } from '../services/stats.js';
@@ -20,10 +20,13 @@ import { aiErrorText, analyzeFood, limitText, parseDataUrl, readScale, takeAiQuo
 import { chatHistory, coachChat, comparePhotos, dailyTip, weighInWithComment } from '../ai/coach.js';
 import { getBotApi } from '../bot/botApi.js';
 import { InputFile } from 'grammy';
+import { isLang, tr, trIn, withLang, type Lang } from '../i18n.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
     user: FullUser;
+    /** Язык ответа: из заголовка x-lang (приложение) или из профиля. */
+    lang: Lang;
   }
 }
 
@@ -42,7 +45,7 @@ const FoodItem = z.object({
 
 function body<T extends z.ZodType>(schema: T, req: FastifyRequest): z.infer<T> {
   const r = schema.safeParse(req.body);
-  if (!r.success) throw new UserError('Проверь данные: ' + r.error.issues.map((i) => i.message).join('; '));
+  if (!r.success) throw new UserError(tr('Проверь данные: ') + r.error.issues.map((i) => tr(i.message)).join('; '));
   return r.data;
 }
 
@@ -50,22 +53,39 @@ const idParam = (req: FastifyRequest) => Number((req.params as { id: string }).i
 
 async function authenticate(req: FastifyRequest, reply: FastifyReply) {
   const header = req.headers.authorization ?? '';
+  const asked = req.headers['x-lang'];
+  req.lang = isLang(asked) ? asked : 'ru';
   if (config.devLogin && header === 'dev') {
-    req.user = await ensureUser(config.devTelegramId, 'Тест');
-    return;
+    req.user = await ensureUser(config.devTelegramId, 'Тест', undefined, req.lang);
+  } else {
+    const tg = header.startsWith('tma ') ? validateInitData(header.slice(4), config.botToken) : null;
+    if (!tg) return reply.code(401).send({ error: trIn(req.lang, 'Открой приложение через бота в Telegram.') });
+    req.user = await ensureUser(String(tg.id), tg.first_name, undefined, tg.language_code);
   }
-  const tg = header.startsWith('tma ') ? validateInitData(header.slice(4), config.botToken) : null;
-  if (!tg) return reply.code(401).send({ error: 'Открой приложение через бота в Telegram.' });
-  req.user = await ensureUser(String(tg.id), tg.first_name);
+  if (!isLang(asked) && isLang(req.user.lang)) req.lang = req.user.lang;
 }
 
 export async function apiRoutes(app: FastifyInstance) {
   app.decorateRequest('user', null as unknown as FullUser);
+  app.decorateRequest('lang', 'ru');
+  // Каждый ответ — на языке человека: tr() внутри обработчика узнаёт язык сам.
+  app.addHook('onRoute', (route) => {
+    const handler = route.handler;
+    route.handler = function (req, reply) {
+      return withLang(req.lang, () => handler.call(this, req, reply));
+    };
+  });
   app.addHook('preHandler', authenticate);
-  app.setErrorHandler((err, _req, reply) => {
+  app.setErrorHandler((err, req, reply) => {
     if (err instanceof UserError) return reply.code(400).send({ error: err.message });
     app.log.error(err);
-    return reply.code(500).send({ error: 'Что-то сломалось на сервере. Попробуй ещё раз.' });
+    return reply.code(500).send({ error: trIn(req.lang, 'Что-то сломалось на сервере. Попробуй ещё раз.') });
+  });
+
+  app.post('/lang', async (req) => {
+    const b = body(z.object({ lang: z.enum(['ru', 'en']) }), req);
+    await setUserLang(req.user, b.lang);
+    return { ok: true };
   });
 
   const today = (u: FullUser) => localDate(u.timezone);
@@ -144,7 +164,7 @@ export async function apiRoutes(app: FastifyInstance) {
 
   app.post('/slots/:id/status', async (req) => {
     const b = body(z.object({ date: ymd, status: z.enum(['pending', 'done', 'missed']) }), req);
-    if (!(await setSlotStatus(req.user.id, idParam(req), b.date, b.status))) throw new UserError('Такого приёма пищи нет.');
+    if (!(await setSlotStatus(req.user.id, idParam(req), b.date, b.status))) throw new UserError(tr('Такого приёма пищи нет.'));
     return getDay(req.user, b.date);
   });
 
@@ -213,7 +233,7 @@ export async function apiRoutes(app: FastifyInstance) {
 
   app.delete('/food/:id', async (req) => {
     const date = await deleteFood(req.user.id, idParam(req));
-    if (!date) throw new UserError('Запись не найдена.');
+    if (!date) throw new UserError(tr('Запись не найдена.'));
     return getDay(req.user, date);
   });
 
@@ -235,7 +255,7 @@ export async function apiRoutes(app: FastifyInstance) {
   });
 
   // ---------- гейнеры и рецепты ----------
-  app.get('/ingredients', async () => INGREDIENTS);
+  app.get('/ingredients', async () => INGREDIENTS.map((i) => ({ ...i, name: tr(i.name), unit: i.unit && { ...i.unit, label: tr(i.unit.label) } })));
 
   const RecipeBody = z.object({
     name: z.string().min(1).max(60),
@@ -274,14 +294,14 @@ export async function apiRoutes(app: FastifyInstance) {
 
   // ---------- ИИ ----------
   app.post('/ai/food', async (req, reply) => {
-    if (!config.aiEnabled) return reply.code(400).send({ error: 'ИИ не подключён. Нужен ключ ИИ на сервере, а пока добавь еду вручную.' });
+    if (!config.aiEnabled) return reply.code(400).send({ error: tr('ИИ не подключён. Нужен ключ ИИ на сервере, а пока добавь еду вручную.') });
     const b = body(z.object({ text: z.string().max(500).optional(), image: z.string().max(8_000_000).optional() }), req);
     const image = b.image ? parseDataUrl(b.image) : undefined;
-    if (!b.text?.trim() && !image) throw new UserError('Напиши, что съел, или пришли фото.');
+    if (!b.text?.trim() && !image) throw new UserError(tr('Напиши, что съел, или пришли фото.'));
     if (!(await takeAiQuota(req.user.id, req.user.timezone, image ? 'photo' : 'text'))) throw new UserError(limitText(image ? 'photo' : 'text'));
     try {
       const result = await analyzeFood({ text: b.text, image: image ?? undefined });
-      if (!result) throw new UserError('ИИ не смог разобрать. Попробуй описать словами.');
+      if (!result) throw new UserError(tr('ИИ не смог разобрать. Попробуй описать словами.'));
       return result;
     } catch (err) {
       if (err instanceof UserError) throw err;
@@ -305,11 +325,11 @@ export async function apiRoutes(app: FastifyInstance) {
   app.get('/scans', async (req) => ({ scans: await listScans(req.user.id) }));
 
   app.post('/scans', async (req, reply) => {
-    if (!config.aiEnabled && !config.aiFake) return reply.code(400).send({ error: 'ИИ не подключён. Нужен ключ в .env на сервере, а пока добавляй еду вручную.' });
+    if (!config.aiEnabled && !config.aiFake) return reply.code(400).send({ error: tr('ИИ не подключён. Нужен ключ в .env на сервере, а пока добавляй еду вручную.') });
     const b = body(z.object({ text: z.string().max(500).optional(), image: z.string().max(8_000_000).optional() }), req);
     const image = b.image ? parseDataUrl(b.image) : null;
-    if (b.image && !image) throw new UserError('Не получилось прочитать фото. Попробуй ещё раз.');
-    if (!b.text?.trim() && !image) throw new UserError('Сфоткай еду или напиши, что съел.');
+    if (b.image && !image) throw new UserError(tr('Не получилось прочитать фото. Попробуй ещё раз.'));
+    if (!b.text?.trim() && !image) throw new UserError(tr('Сфоткай еду или напиши, что съел.'));
     if (!(await takeAiQuota(req.user.id, req.user.timezone, image ? 'photo' : 'text'))) throw new UserError(limitText(image ? 'photo' : 'text'));
     return viaAi(req, () => startScan(req.user, { image: image ?? undefined, text: b.text?.trim() }));
   });
@@ -327,7 +347,7 @@ export async function apiRoutes(app: FastifyInstance) {
 
   app.get('/scans/:id/photo', async (req, reply) => {
     const p = await scanPhoto(req.user.id, idParam(req));
-    if (!p) return reply.code(404).send({ error: 'Фото не найдено' });
+    if (!p) return reply.code(404).send({ error: tr('Фото не найдено') });
     return reply.type(p.type).header('Cache-Control', 'private, max-age=86400').send(p.buf);
   });
 
@@ -337,14 +357,14 @@ export async function apiRoutes(app: FastifyInstance) {
   });
 
   app.post('/ai/weight', async (req, reply) => {
-    if (!config.aiEnabled) return reply.code(400).send({ error: 'ИИ не подключён. Введи вес вручную.' });
+    if (!config.aiEnabled) return reply.code(400).send({ error: tr('ИИ не подключён. Введи вес вручную.') });
     const b = body(z.object({ image: z.string().max(8_000_000) }), req);
     const image = parseDataUrl(b.image);
-    if (!image) throw new UserError('Не получилось прочитать фото.');
-    if (!(await takeAiQuota(req.user.id, req.user.timezone, 'photo'))) throw new UserError(`На сегодня лимит фото закончился (${config.aiPhotoLimit} в день). Введи вес вручную.`);
+    if (!image) throw new UserError(tr('Не получилось прочитать фото.'));
+    if (!(await takeAiQuota(req.user.id, req.user.timezone, 'photo'))) throw new UserError(tr('На сегодня лимит фото закончился ({0} в день). Введи вес вручную.', config.aiPhotoLimit));
     try {
       const r = await readScale(image);
-      if (!r) throw new UserError('Не вижу цифр на весах. Сфоткай экран ближе или введи вручную.');
+      if (!r) throw new UserError(tr('Не вижу цифр на весах. Сфоткай экран ближе или введи вручную.'));
       return r;
     } catch (err) {
       if (err instanceof UserError) throw err;
@@ -356,14 +376,14 @@ export async function apiRoutes(app: FastifyInstance) {
   // ---------- ИИ-тренер ----------
   /** Вопросы тренеру и сравнение фото тела работают только на Claude (на бесплатном Gemini выключены). */
   const needCoach = (reply: FastifyReply) =>
-    reply.code(400).send({ error: config.aiEnabled ? 'Вопросы тренеру сейчас выключены. Еду ИИ считает в «Камере».' : 'ИИ не подключён. Нужен ключ ИИ на сервере (см. README).' });
+    reply.code(400).send({ error: config.aiEnabled ? tr('Вопросы тренеру сейчас выключены. Еду ИИ считает в «Камере».') : tr('ИИ не подключён. Нужен ключ ИИ на сервере (см. README).') });
 
   app.get('/coach', async (req) => ({ messages: await chatHistory(req.user.id), aiEnabled: config.coachAi }));
 
   app.post('/coach', async (req, reply) => {
     if (!config.coachAi) return needCoach(reply);
     const b = body(z.object({ text: z.string().trim().min(1).max(1000) }), req);
-    if (!(await takeAiQuota(req.user.id, req.user.timezone, 'chat'))) throw new UserError('На сегодня лимит сообщений тренеру закончился. Завтра продолжим 💪');
+    if (!(await takeAiQuota(req.user.id, req.user.timezone, 'chat'))) throw new UserError(tr('На сегодня лимит сообщений тренеру закончился. Завтра продолжим 💪'));
     try {
       return { reply: await coachChat(req.user, b.text) };
     } catch (err) {
@@ -387,7 +407,7 @@ export async function apiRoutes(app: FastifyInstance) {
       return { ok: true };
     }
     const a = await adjustmentFor(req.user);
-    if (!a) throw new UserError('Сейчас менять норму не нужно.');
+    if (!a) throw new UserError(tr('Сейчас менять норму не нужно.'));
     await applyNorm(req.user, a.kcal, a.reason, a.tdee);
     const u = await prisma.user.findUniqueOrThrow({ where: { id: req.user.id }, include: { goal: true } });
     return { user: publicUser(u) };
@@ -421,7 +441,7 @@ export async function apiRoutes(app: FastifyInstance) {
 
   app.delete('/workouts/:id', async (req) => {
     const w = await prisma.workout.findFirst({ where: { id: idParam(req), userId: req.user.id } });
-    if (!w) throw new UserError('Запись не найдена.');
+    if (!w) throw new UserError(tr('Запись не найдена.'));
     await prisma.workout.delete({ where: { id: w.id } });
     return workoutDay(req.user, w.date);
   });
@@ -443,14 +463,14 @@ export async function apiRoutes(app: FastifyInstance) {
   app.post('/photos', async (req) => {
     const b = body(z.object({ image: z.string().max(8_000_000) }), req);
     const img = parseDataUrl(b.image);
-    if (!img || img.mediaType !== 'image/jpeg') throw new UserError('Не получилось прочитать фото.');
+    if (!img || img.mediaType !== 'image/jpeg') throw new UserError(tr('Не получилось прочитать фото.'));
     await savePhoto(req.user, Buffer.from(img.data, 'base64'));
     return bodyData(req.user);
   });
 
   app.get('/photos/:id', async (req, reply) => {
     const buf = await readPhoto(req.user.id, idParam(req));
-    if (!buf) return reply.code(404).send({ error: 'Фото не найдено' });
+    if (!buf) return reply.code(404).send({ error: tr('Фото не найдено') });
     return reply.type('image/jpeg').header('Cache-Control', 'private, max-age=86400').send(buf);
   });
 
@@ -466,8 +486,8 @@ export async function apiRoutes(app: FastifyInstance) {
     const pa = rows.find((r) => r.id === b.a);
     const pb = rows.find((r) => r.id === b.b);
     const [fa, fb] = await Promise.all([readPhoto(req.user.id, b.a), readPhoto(req.user.id, b.b)]);
-    if (!pa || !pb || !fa || !fb) throw new UserError('Фото не найдены.');
-    if (!(await takeAiQuota(req.user.id, req.user.timezone, 'photo'))) throw new UserError('На сегодня лимит фото закончился.');
+    if (!pa || !pb || !fa || !fb) throw new UserError(tr('Фото не найдены.'));
+    if (!(await takeAiQuota(req.user.id, req.user.timezone, 'photo'))) throw new UserError(tr('На сегодня лимит фото закончился.'));
     try {
       const jpeg = (buf: Buffer) => ({ mediaType: 'image/jpeg' as const, data: buf.toString('base64') });
       return { reply: await comparePhotos(req.user, { date: pa.date, image: jpeg(fa) }, { date: pb.date, image: jpeg(fb) }) };
@@ -486,6 +506,12 @@ export async function apiRoutes(app: FastifyInstance) {
       return { sent: true, files: [] };
     }
     return { sent: false, files };
+  });
+
+  // «Сбросить»: анкета начнётся с первого экрана (язык, цель, вес). Записи — вес, еда, зал — остаются.
+  app.post('/reset', async (req) => {
+    const u = await prisma.user.update({ where: { id: req.user.id }, data: { onboarded: false }, include: { goal: true } });
+    return { user: publicUser(u) };
   });
 
   app.delete('/account', async (req) => {

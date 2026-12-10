@@ -9,6 +9,7 @@ import { MealList, useDayActions } from '../components/Meals';
 import { AddFoodSheet } from '../sheets/AddFood';
 import { WeightSheet } from '../sheets/Weight';
 import { setText, WorkoutSheet } from '../sheets/Workout';
+import { tr } from '../i18n';
 
 const nowHM = () => {
   const d = new Date();
@@ -17,9 +18,9 @@ const nowHM = () => {
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 
 const DAY_PILL: Record<Day['color'], { text: string; bg: string; fg: string } | null> = {
-  green: { text: 'Идёшь по плану', bg: 'var(--green-soft)', fg: 'var(--green)' },
-  yellow: { text: 'Почти по плану', bg: 'var(--yellow-soft)', fg: 'var(--yellow-ink)' },
-  red: { text: 'Надо догнать', bg: 'var(--red-soft)', fg: 'var(--red)' },
+  green: { text: tr('Идёшь по плану'), bg: 'var(--green-soft)', fg: 'var(--green)' },
+  yellow: { text: tr('Почти по плану'), bg: 'var(--yellow-soft)', fg: 'var(--yellow-ink)' },
+  red: { text: tr('Надо догнать'), bg: 'var(--red-soft)', fg: 'var(--red)' },
   none: null,
 };
 
@@ -39,33 +40,32 @@ function colorSoFar(day: Day): Day['color'] {
 function GoalCard({ s, onWeigh }: { s: Summary; onWeigh: () => void }) {
   const gained = s.current - s.start;
   return (
-    <motion.section className="goal-card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 22 }} aria-label="Цель">
+    <motion.section className="goal-card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 22 }} aria-label={tr('Цель')}>
       <div className="between">
         <div className="sub small" style={{ fontWeight: 700 }}>
-          Цель {kg(s.target)} кг к {dateDayMonth(s.targetDate)}
+          {tr('Цель')}{' '}{kg(s.target)} {tr('кг к')}{' '}{dateDayMonth(s.targetDate)}
         </div>
         <div className="sub small" style={{ fontWeight: 700 }}>
-          {s.daysLeft} {plural(s.daysLeft, 'день', 'дня', 'дней')}
+          {s.daysLeft} {plural(s.daysLeft, tr('день'), tr('дня'), tr('дней'))}
         </div>
       </div>
       <div className="row" style={{ alignItems: 'baseline', gap: 8, marginTop: 6 }}>
         <span style={{ fontSize: 46, fontWeight: 900, lineHeight: 1, letterSpacing: '-0.02em' }}>
           <CountUp value={s.current} format={(n) => kg(n)} />
         </span>
-        <span style={{ fontSize: 20, fontWeight: 800 }}>кг</span>
+        <span style={{ fontSize: 20, fontWeight: 800 }}>{tr('кг')}</span>
         {Math.abs(gained) >= 0.1 && (
           <span className="pill" style={{ background: 'rgba(255,255,255,.2)', color: '#fff', marginLeft: 'auto' }}>
             {gained > 0 ? '+' : '−'}
-            {kg(Math.abs(gained))} с начала
-          </span>
+            {kg(Math.abs(gained))} {tr('с начала')}</span>
         )}
       </div>
 
       <div style={{ position: 'relative', marginTop: 18 }}>
         <Bar value={s.pct} max={1} color="#fff" track="rgba(255,255,255,.25)" height={12} />
         <div className="between tiny" style={{ marginTop: 6, fontWeight: 700 }}>
-          <span className="sub">Старт {kg(s.start)}</span>
-          <span>{s.left > 0 ? `Осталось ${kg(s.left)} кг` : 'Цель достигнута 🎉'}</span>
+          <span className="sub">{tr('Старт')}{' '}{kg(s.start)}</span>
+          <span>{s.left > 0 ? tr('Осталось {0} кг', kg(s.left)) : tr('Цель достигнута 🎉')}</span>
           <span className="sub">{kg(s.target)}</span>
         </div>
       </div>
@@ -78,7 +78,7 @@ function GoalCard({ s, onWeigh }: { s: Summary; onWeigh: () => void }) {
 
       <motion.button whileTap={{ scale: 0.97 }} className="btn" style={{ marginTop: 14, background: '#fff', color: 'var(--blue)' }} onClick={onWeigh}>
         <I.scale />
-        {s.weighedToday && s.last != null ? `Сегодня ${kg(s.last)} кг, изменить` : 'Взвеситься'}
+        {s.weighedToday && s.last != null ? tr('Сегодня {0} кг, изменить', kg(s.last)) : tr('Взвеситься')}
       </motion.button>
     </motion.section>
   );
@@ -90,10 +90,10 @@ function PartNum({ value, unit, color, soft, muted }: { value: number; unit: str
   return (
     <div className="grow" style={{ background: muted ? 'var(--surface)' : soft, borderRadius: 18, padding: '12px 14px' }}>
       <div className="num" style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.05, color }}>
-        {unit === 'ккал' ? '~' : ''}
+        {unit === tr('ккал') ? '~' : ''}
         <CountUp value={value} />
       </div>
-      <div className="small" style={{ fontWeight: 800, color: 'var(--ink2)' }}>{unit === 'ккал' ? 'ккал' : 'г белка'}</div>
+      <div className="small" style={{ fontWeight: 800, color: 'var(--ink2)' }}>{unit === tr('ккал') ? tr('ккал') : tr('г белка')}</div>
     </div>
   );
 }
@@ -109,44 +109,43 @@ function FuelCard({ day, hint }: { day: Day; hint: string | null }) {
   let sub: string;
   if (!part || !day.slots.length) {
     // Без расписания показываем просто остаток на день.
-    title = kcalLeft > 0 ? 'Осталось на сегодня' : 'Норма на сегодня закрыта 🔥';
-    sub = 'Включи приёмы пищи в настройках, и я буду показывать, сколько съесть сейчас.';
+    title = kcalLeft > 0 ? tr('Осталось на сегодня') : tr('Норма на сегодня закрыта 🔥');
+    sub = tr('Включи приёмы пищи в настройках, и я буду показывать, сколько съесть сейчас.');
   } else if (part.mode === 'now') {
-    title = 'Съешь сейчас';
-    sub = part.catchUp ? `${slot} и то, что пропустил раньше` : `${slot}, ${part.time}`;
+    title = tr('Съешь сейчас');
+    sub = part.catchUp ? tr('{0} и то, что пропустил раньше', slot) : `${slot}, ${part.time}`;
   } else if (part.mode === 'next') {
-    title = 'Идёшь по плану 👌';
-    sub = `Дальше ${lower} в ${part.time}, примерно столько:`;
+    title = tr('Идёшь по плану 👌');
+    sub = tr('Дальше {0} в {1}, примерно столько:', lower, part.time);
   } else {
-    title = 'На сегодня всё 🔥';
-    sub = kcalLeft >= 100 ? `По плану всё съел. До дневной нормы ещё ${fmt(kcalLeft)} ккал, если захочешь.` : 'План на день закрыт. Так держать.';
+    title = tr('На сегодня всё 🔥');
+    sub = kcalLeft >= 100 ? tr('По плану всё съел. До дневной нормы ещё {0} ккал, если захочешь.', fmt(kcalLeft)) : tr('План на день закрыт. Так держать.');
   }
   const showNums = !part || !day.slots.length ? kcalLeft > 0 : part.mode !== 'done';
   const kcal = !part || !day.slots.length ? kcalLeft : part.kcal;
   const protein = !part || !day.slots.length ? proteinLeft : part.protein;
 
   return (
-    <section className="card col" style={{ gap: 12, background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label="Сколько съесть сейчас">
+    <section className="card col" style={{ gap: 12, background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label={tr('Сколько съесть сейчас')}>
       <div>
         <div className="between" style={{ alignItems: 'baseline' }}>
           <b style={{ fontSize: 19 }}>{title}</b>
-          {part?.catchUp && <span className="pill" style={{ background: 'var(--yellow-soft)', color: 'var(--yellow-ink)' }}>с долгом</span>}
+          {part?.catchUp && <span className="pill" style={{ background: 'var(--yellow-soft)', color: 'var(--yellow-ink)' }}>{tr('с долгом')}</span>}
         </div>
         <div className="small muted" style={{ fontWeight: 600 }}>{sub}</div>
       </div>
 
       {showNums && (
         <div className="row" style={{ gap: 8, alignItems: 'stretch' }}>
-          <PartNum value={kcal} unit="ккал" color="var(--orange)" soft="var(--orange-soft)" muted={part?.mode === 'next'} />
-          <PartNum value={protein} unit="г" color="var(--violet)" soft="var(--violet-soft)" muted={part?.mode === 'next'} />
+          <PartNum value={kcal} unit={tr('ккал')} color="var(--orange)" soft="var(--orange-soft)" muted={part?.mode === 'next'} />
+          <PartNum value={protein} unit={tr('г')} color="var(--violet)" soft="var(--violet-soft)" muted={part?.mode === 'next'} />
         </div>
       )}
 
       <div className="col" style={{ gap: 6 }}>
         <Bar value={eaten.kcal} max={norm.kcal} color="var(--orange)" track="var(--orange-soft)" height={8} />
         <div className="tiny muted num" style={{ fontWeight: 700 }}>
-          За день {fmt(eaten.kcal)} из {fmt(norm.kcal)} ккал, белок {Math.round(eaten.protein)} из {norm.protein} г
-        </div>
+          {tr('За день')}{' '}{fmt(eaten.kcal)} {tr('из')}{' '}{fmt(norm.kcal)} {tr('ккал, белок')}{' '}{Math.round(eaten.protein)} {tr('из')}{' '}{norm.protein} {tr('г')}</div>
       </div>
 
       <AnimatePresence initial={false}>
@@ -164,16 +163,15 @@ function FuelCard({ day, hint }: { day: Day; hint: string | null }) {
 // ---------- предложение поправить норму ----------
 function AdjustCard({ a, onApply, onSnooze, busy }: { a: Adjustment; onApply: () => void; onSnooze: () => void; busy: boolean }) {
   return (
-    <motion.section layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, height: 0, marginTop: -14 }} className="card col" style={{ background: 'var(--yellow-soft)', gap: 10 }} aria-label="Поправить норму">
-      <b>Пора поправить норму</b>
+    <motion.section layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, height: 0, marginTop: -14 }} className="card col" style={{ background: 'var(--yellow-soft)', gap: 10 }} aria-label={tr('Поправить норму')}>
+      <b>{tr('Пора поправить норму')}</b>
       <div className="small">{a.reason}</div>
       <div className="row" style={{ gap: 8 }}>
         <button className="btn btn-sm" disabled={busy} style={{ background: 'var(--ink)', color: 'var(--on-ink)', flex: 1 }} onClick={onApply}>
-          {busy ? <Spinner /> : `${a.delta > 0 ? '+' : '−'}${Math.abs(a.delta)} ккал → ${fmt(a.kcal)}`}
+          {busy ? <Spinner /> : tr('{0}{1} ккал → {2}', a.delta > 0 ? '+' : '−', Math.abs(a.delta), fmt(a.kcal))}
         </button>
         <button className="btn btn-sm" disabled={busy} style={{ background: 'var(--card)' }} onClick={onSnooze}>
-          Не сейчас
-        </button>
+          {tr('Не сейчас')}</button>
       </div>
     </motion.section>
   );
@@ -183,11 +181,11 @@ function AdjustCard({ a, onApply, onSnooze, busy }: { a: Adjustment; onApply: ()
 /** 7 → «7», 7.5 → «7,5». */
 const hoursText = (h: number) => String(h).replace(".", ",");
 const SLEEP_CHOICES: { h: number; label: string }[] = [
-  { h: 5, label: '≤5 ч' },
-  { h: 6, label: '6 ч' },
-  { h: 7, label: '7 ч' },
-  { h: 8, label: '8 ч' },
-  { h: 9, label: '9+ ч' },
+  { h: 5, label: tr('≤5 ч') },
+  { h: 6, label: tr('6 ч') },
+  { h: 7, label: tr('7 ч') },
+  { h: 8, label: tr('8 ч') },
+  { h: 9, label: tr('9+ ч') },
 ];
 
 /** Одна отметка утром. Пока не отметил — кнопки, потом одна строчка, нажми, чтобы поменять. */
@@ -195,16 +193,16 @@ function SleepRow({ sleep, onSave }: { sleep: SleepMark | null; onSave: (hours: 
   const [edit, setEdit] = useState(false);
   if (sleep && !edit)
     return (
-      <button className="row small" style={{ gap: 8, textAlign: 'left', color: 'var(--ink2)', fontWeight: 600 }} onClick={() => setEdit(true)} aria-label={`Сон ${hoursText(sleep.hours)} ч, изменить`}>
+      <button className="row small" style={{ gap: 8, textAlign: 'left', color: 'var(--ink2)', fontWeight: 600 }} onClick={() => setEdit(true)} aria-label={tr('Сон {0} ч, изменить', hoursText(sleep.hours))}>
         <span aria-hidden="true">😴</span>
         <span>
-          Сон {hoursText(sleep.hours)} ч. {sleep.note}
+          {tr('Сон')}{' '}{hoursText(sleep.hours)} {tr('ч.')}{' '}{sleep.note}
         </span>
       </button>
     );
   return (
-    <motion.section initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="card col" style={{ gap: 10, padding: 14, background: 'var(--violet-soft)' }} aria-label="Сколько спал">
-      <b>😴 Сколько спал этой ночью?</b>
+    <motion.section initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="card col" style={{ gap: 10, padding: 14, background: 'var(--violet-soft)' }} aria-label={tr('Сколько спал')}>
+      <b>{tr('😴 Сколько спал этой ночью?')}</b>
       <div className="chips">
         {SLEEP_CHOICES.map((c) => (
           <button
@@ -227,16 +225,16 @@ function SleepRow({ sleep, onSave }: { sleep: SleepMark | null; onSave: (hours: 
 // ---------- зал ----------
 function GymCard({ gym, training, onOpen }: { gym: GymSet[]; training: Day['training']; onOpen: () => void }) {
   return (
-    <motion.button whileTap={{ scale: 0.98 }} className="meal" style={{ width: '100%', textAlign: 'left', alignItems: 'center' }} onClick={onOpen} aria-label="Тренировка: записать упражнения">
+    <motion.button whileTap={{ scale: 0.98 }} className="meal" style={{ width: '100%', textAlign: 'left', alignItems: 'center' }} onClick={onOpen} aria-label={tr('Тренировка: записать упражнения')}>
       <span className="meal-status" style={{ background: gym.length ? 'var(--violet)' : 'var(--bg)', borderColor: gym.length ? 'var(--violet)' : 'var(--line)', color: gym.length ? '#fff' : 'var(--violet)' }}>
         <I.dumbbell />
       </span>
       <div className="grow">
-        <b style={{ fontSize: 17 }}>{gym.length ? 'Тренировка' : 'Был в зале?'}</b>
-        <div className="small muted">{gym.length ? gym.map((g) => `${g.exercise} ${setText(g)}`).join(', ') : 'Запиши рабочие веса, подскажу, когда добавить'}</div>
+        <b style={{ fontSize: 17 }}>{gym.length ? tr('Тренировка') : tr('Был в зале?')}</b>
+        <div className="small muted">{gym.length ? gym.map((g) => `${g.exercise} ${setText(g)}`).join(', ') : tr('Запиши рабочие веса, подскажу, когда добавить')}</div>
         {training && training.bonus > 0 && (
           <div className="small" style={{ marginTop: 4, color: 'var(--violet)', fontWeight: 700 }}>
-            День зала: +{training.bonus} ккал к норме{training.slot ? `, добавил их в «${training.slot}»` : ''}
+            {tr('День зала: +')}{training.bonus} {tr('ккал к норме')}{training.slot ? tr(', добавил их в «{0}»', training.slot) : ''}
           </div>
         )}
       </div>
@@ -302,7 +300,7 @@ export function Today({ me, onUser }: { me: Me; onUser: (u: User) => void }) {
       if (r.user) {
         onUser(r.user);
         haptic.success();
-        toast(`Новая норма: ${fmt(r.user.goal?.kcal ?? 0)} ккал`);
+        toast(tr('Новая норма: {0} ккал', fmt(r.user.goal?.kcal ?? 0)));
         load();
         api<{ tip: string }>('/coach/tip').then((t) => setTip(t.tip), () => {});
       } else {
@@ -329,7 +327,7 @@ export function Today({ me, onUser }: { me: Me; onUser: (u: User) => void }) {
         <div className="between" style={{ alignItems: 'flex-end' }}>
           <div>
             <div className="small muted" style={{ fontWeight: 700 }}>{dateLong(day.date)}</div>
-            <h1 className="h1">Привет{me.user.firstName ? `, ${me.user.firstName}` : ''}</h1>
+            <h1 className="h1">{tr('Привет')}{me.user.firstName ? `, ${me.user.firstName}` : ''}</h1>
           </div>
           {pill && (
             <motion.span key={color} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="pill" style={{ background: pill.bg, color: pill.fg }}>
@@ -354,20 +352,19 @@ export function Today({ me, onUser }: { me: Me; onUser: (u: User) => void }) {
       <FuelCard day={day} hint={hide.has('hint') ? null : data.hint} />
 
       <motion.button whileTap={{ scale: 0.97 }} className="btn btn-ink" style={{ minHeight: 56 }} onClick={() => setFoodFor({ slotId: nextId })}>
-        <I.plus /> Добавить еду
-      </motion.button>
+        <I.plus /> {tr('Добавить еду')}</motion.button>
 
-      <section className="col" aria-label="Приёмы пищи">
+      <section className="col" aria-label={tr('Приёмы пищи')}>
         <div className="between" style={{ marginTop: 6 }}>
-          <h2 className="h2">Приёмы пищи</h2>
-          <span className="tiny muted">кружок: поел / пропустил</span>
+          <h2 className="h2">{tr('Приёмы пищи')}</h2>
+          <span className="tiny muted">{tr('кружок: поел / пропустил')}</span>
         </div>
         <MealList day={day} nextId={nextId} actions={actions} onOpen={(slotId) => setFoodFor({ slotId })} />
       </section>
 
       {!hide.has('gym') && (
-        <section className="col" aria-label="Зал">
-          <h2 className="h2" style={{ marginTop: 6 }}>Зал</h2>
+        <section className="col" aria-label={tr('Зал')}>
+          <h2 className="h2" style={{ marginTop: 6 }}>{tr('Зал')}</h2>
           <GymCard gym={data.gym} training={day.training} onOpen={() => setGymOpen(true)} />
         </section>
       )}

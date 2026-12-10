@@ -1,11 +1,12 @@
 // Этап 5: подстройка нормы по факту, прогрессия в зале, «чем добрать до нормы», талия.
 // Только чистые функции без базы — проверяются тестами в calc.test.ts.
 import { addDays, daysBetween, KCAL_PER_KG, type TrendPoint } from './calc.js';
+import { dec, num, tr } from '../i18n.js';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round10 = (n: number) => Math.round(n / 10) * 10;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-const kgText = (n: number) => n.toFixed(1).replace('.', ',');
+const kgText = (n: number) => dec(n);
 
 // ---------- реальный расход ----------
 export interface DayIntake {
@@ -80,16 +81,16 @@ export function suggestAdjustment(i: AdjustInput): Adjustment | null {
         kcal: i.kcal + delta,
         delta,
         tdee: real.tdee,
-        reason: `По факту ты тратишь около ${real.tdee.toLocaleString('ru-RU')} ккал в день, а я считал ${i.tdee.toLocaleString('ru-RU')}. ` +
-          (slow ? 'Поэтому вес стоит. ' : 'Поэтому вес летит слишком быстро. ') +
-          `Поправим норму на ${delta > 0 ? '+' : '−'}${Math.abs(delta)} ккал.`,
+        reason: tr('По факту ты тратишь около {0} ккал в день, а я считал {1}. ', num(real.tdee), num(i.tdee)) +
+          (slow ? tr('Поэтому вес стоит. ') : tr('Поэтому вес летит слишком быстро. ')) +
+          tr('Поправим норму на {0}{1} ккал.', delta > 0 ? '+' : '−', Math.abs(delta)),
       };
     }
   }
   if (slow) {
-    return { kcal: i.kcal + 250, delta: 250, tdee: null, reason: 'Две недели вес стоит на месте. Добавим 250 ккал: ещё один перекус или порция побольше.' };
+    return { kcal: i.kcal + 250, delta: 250, tdee: null, reason: tr('Две недели вес стоит на месте. Добавим 250 ккал: ещё один перекус или порция побольше.') };
   }
-  return { kcal: i.kcal - 200, delta: -200, tdee: null, reason: 'Две недели подряд вес растёт быстрее 0,7 кг в неделю, часть уходит в жир. Убавим 200 ккал.' };
+  return { kcal: i.kcal - 200, delta: -200, tdee: null, reason: tr('Две недели подряд вес растёт быстрее 0,7 кг в неделю, часть уходит в жир. Убавим 200 ккал.') };
 }
 
 // ---------- прогрессия в зале ----------
@@ -107,9 +108,9 @@ export function nextTarget(last: Lift): { weight: number; reps: number; text: st
   const top = last.weight === 0 ? 12 : 10;
   if (last.reps >= top) {
     const w = last.weight + 2.5;
-    return { weight: w, reps: 6, text: `Пора добавить вес: ${kgText(w)} кг на 6–8 повторов` };
+    return { weight: w, reps: 6, text: tr('Пора добавить вес: {0} кг на 6–8 повторов', kgText(w)) };
   }
-  return { weight: last.weight, reps: last.reps + 1, text: `Тот же вес, попробуй ${last.reps + 1} повторов в каждом подходе` };
+  return { weight: last.weight, reps: last.reps + 1, text: tr('Тот же вес, попробуй {0} повторов в каждом подходе', last.reps + 1) };
 }
 
 // ---------- чем добрать до нормы ----------
@@ -154,10 +155,10 @@ export function topUp(left: { kcal: number; protein: number }, options: Snack[])
   if (!best) return null;
   const k = best.reduce((s, x) => s + x.kcal, 0);
   const p = Math.round(best.reduce((s, x) => s + x.protein, 0));
-  const need = [kcal >= 100 ? `${kcal.toLocaleString('ru-RU')} ккал` : '', protein >= 5 ? `${protein} г белка` : ''].filter(Boolean).join(' и ');
+  const need = [kcal >= 100 ? tr('{0} ккал', num(kcal)) : '', protein >= 5 ? tr('{0} г белка', protein) : ''].filter(Boolean).join(tr(' и '));
   return {
-    items: best,
-    text: `Чем добрать: ${best.map((x) => x.name).join(' + ')} (${k.toLocaleString('ru-RU')} ккал, ${p} г белка).`,
+    items: best.map((x) => ({ ...x, name: tr(x.name) })),
+    text: tr('Чем добрать: {0} ({1} ккал, {2} г белка).', best.map((x) => tr(x.name)).join(' + '), num(k), p),
     need,
   };
 }
@@ -178,9 +179,9 @@ export function waistNote(waists: { date: string; cm: number }[], trendAt: (date
   if (wa == null || wb == null) return null;
   const dWaist = b.cm - a.cm;
   const dWeight = wb - wa;
-  const cm = `${dWaist > 0 ? '+' : dWaist < 0 ? '−' : ''}${kgText(Math.abs(dWaist))} см`;
-  const kg = `${dWeight > 0 ? '+' : dWeight < 0 ? '−' : ''}${kgText(Math.abs(dWeight))} кг`;
-  if (dWaist >= 2 && dWaist > dWeight * 1.5) return `Талия ${cm}, вес ${kg}: живот растёт быстрее мышц. Убавь 150–200 ккал и проверь, растут ли веса в зале.`;
-  if (dWeight >= 0.5 && dWaist <= 1) return `Вес ${kg}, а талия ${cm}. Значит, растут мышцы, а не живот 💪`;
-  return `Талия ${cm}, вес ${kg}. Растут вместе, это нормально. Следим дальше.`;
+  const cm = tr('{0}{1} см', dWaist > 0 ? '+' : dWaist < 0 ? '−' : '', kgText(Math.abs(dWaist)));
+  const kg = tr('{0}{1} кг', dWeight > 0 ? '+' : dWeight < 0 ? '−' : '', kgText(Math.abs(dWeight)));
+  if (dWaist >= 2 && dWaist > dWeight * 1.5) return tr('Талия {0}, вес {1}: живот растёт быстрее мышц. Убавь 150–200 ккал и проверь, растут ли веса в зале.', cm, kg);
+  if (dWeight >= 0.5 && dWaist <= 1) return tr('Вес {0}, а талия {1}. Значит, растут мышцы, а не живот 💪', kg, cm);
+  return tr('Талия {0}, вес {1}. Растут вместе, это нормально. Следим дальше.', cm, kg);
 }

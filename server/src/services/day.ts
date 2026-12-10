@@ -2,6 +2,7 @@ import { prisma } from '../db.js';
 import { dayColor, eatenTotal, hmToMin, partNow, trainingBonus, withTraining } from '../core/calc.js';
 import { localDate, localHM } from '../core/time.js';
 import type { FullUser } from './users.js';
+import { num, tr } from '../i18n.js';
 
 export type SlotStatus = 'pending' | 'done' | 'missed';
 
@@ -14,7 +15,7 @@ export interface FoodItemInput {
   carbs: number;
 }
 
-const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU');
+const fmt = num;
 
 /** Всё про один день: норма, съедено, приёмы пищи с отметками и записями еды. */
 export async function getDay(user: FullUser, date: string) {
@@ -107,7 +108,7 @@ export async function deleteFood(userId: number, id: number) {
 /** Одна строка «как дела сегодня» для сообщений бота. */
 export async function todayLine(user: FullUser, date: string) {
   const d = await getDay(user, date);
-  return `Сегодня: ${fmt(d.eaten.kcal)} из ${fmt(d.norm.kcal)} ккал, белок ${d.eaten.protein} из ${d.norm.protein} г`;
+  return tr('Сегодня: {0} из {1} ккал, белок {2} из {3} г', fmt(d.eaten.kcal), fmt(d.norm.kcal), d.eaten.protein, d.norm.protein);
 }
 
 /** Ближайший по времени приём пищи — куда по умолчанию записать еду. */

@@ -1,16 +1,19 @@
 import { z } from 'zod';
 import type { Goal, User } from '@prisma/client';
 import { prisma } from '../db.js';
-import { buildPlan, defaultSlots } from '../core/calc.js';
+import { buildPlan, defaultSlots, PLAN_TEXTS, SLOT_NAMES } from '../core/calc.js';
 import { isValidTimezone, localDate } from '../core/time.js';
 import { SEED_FAVORITES } from '../core/foods.js';
+import { langFromCode, relang, tr, type Lang } from '../i18n.js';
+import { EXERCISE_NAMES } from '../core/exercises.js';
 
 export type FullUser = User & { goal: Goal | null };
 
-export async function ensureUser(telegramId: string, firstName?: string, chatId?: string): Promise<FullUser> {
+/** Найти или завести человека. Язык нового — по настройкам его Telegram, потом он выберет сам. */
+export async function ensureUser(telegramId: string, firstName?: string, chatId?: string, languageCode?: string): Promise<FullUser> {
   return prisma.user.upsert({
     where: { telegramId },
-    create: { telegramId, firstName, chatId },
+    create: { telegramId, firstName, chatId, lang: langFromCode(languageCode) },
     update: { ...(firstName ? { firstName } : {}), ...(chatId ? { chatId } : {}) },
     include: { goal: true },
   });
@@ -40,9 +43,9 @@ export const ProfileSchema = PlanInputSchema.extend({
 export type ProfileInput = z.infer<typeof ProfileSchema>;
 
 export function previewPlan(input: z.infer<typeof PlanInputSchema>) {
-  if (input.targetWeight <= input.weight) throw new UserError('Цель должна быть больше текущего веса: мы набираем массу.');
+  if (input.targetWeight <= input.weight) throw new UserError(tr('Цель должна быть больше текущего веса: мы набираем массу.'));
   const today = localDate(input.timezone);
-  if (input.targetDate <= today) throw new UserError('Дата цели должна быть в будущем.');
+  if (input.targetDate <= today) throw new UserError(tr('Дата цели должна быть в будущем.'));
   return buildPlan({ ...input, today });
 }
 
@@ -100,7 +103,7 @@ export async function saveProfile(user: User, input: ProfileInput): Promise<Full
     };
     await tx.goal.upsert({ where: { userId: user.id }, create: { userId: user.id, ...goalData }, update: goalData });
     if (old && old.kcal !== plan.kcal) {
-      await tx.normChange.create({ data: { userId: user.id, date: today, kcalFrom: old.kcal, kcalTo: plan.kcal, reason: 'Новая цель или данные в анкете.' } });
+      await tx.normChange.create({ data: { userId: user.id, date: today, kcalFrom: old.kcal, kcalTo: plan.kcal, reason: tr('Новая цель или данные в анкете.') } });
     }
 
     if (!(await tx.weighIn.findFirst({ where: { userId: user.id, date: today } }))) {
@@ -116,7 +119,7 @@ export async function saveProfile(user: User, input: ProfileInput): Promise<Full
     }
 
     if (!(await tx.favorite.count({ where: { userId: user.id } }))) {
-      await tx.favorite.createMany({ data: SEED_FAVORITES.map((f) => ({ ...f, userId: user.id })) });
+      await tx.favorite.createMany({ data: SEED_FAVORITES.map((f) => ({ ...f, name: tr(f.name), userId: user.id })) });
     }
   });
   return prisma.user.findUniqueOrThrow({ where: { id: user.id }, include: { goal: true } });
@@ -127,6 +130,7 @@ export function publicUser(u: FullUser) {
     firstName: u.firstName,
     onboarded: u.onboarded,
     timezone: u.timezone,
+    lang: u.lang,
     profile: {
       sex: u.sex,
       age: u.age,
@@ -154,4 +158,41 @@ export function publicUser(u: FullUser) {
         }
       : null,
   };
+}
+
+/**
+ * Сменить язык. Наши стандартные названия переводим на новый язык: приёмы пищи и подсказки к ним,
+ * стартовое «Моё», упражнения из каталога (и в истории зала, чтобы она не потерялась).
+ * То, что человек написал сам, не трогаем.
+ */
+export async function setUserLang(user: FullUser, to: Lang) {
+  await prisma.user.update({ where: { id: user.id }, data: { lang: to } });
+  user.lang = to;
+  const [slots, favs, mine] = await Promise.all([
+    prisma.mealSlot.findMany({ where: { userId: user.id } }),
+    prisma.favorite.findMany({ where: { userId: user.id } }),
+    prisma.myExercise.findMany({ where: { userId: user.id } }),
+  ]);
+  const favNames = SEED_FAVORITES.map((f) => f.name);
+  await Promise.all([
+    ...slots
+      .map((s) => ({ s, name: relang(s.name, to, SLOT_NAMES), planText: relang(s.planText, to, PLAN_TEXTS) }))
+      .filter((x) => x.name !== x.s.name || x.planText !== x.s.planText)
+      .map((x) => prisma.mealSlot.update({ where: { id: x.s.id }, data: { name: x.name, planText: x.planText } })),
+    ...favs
+      .filter((f) => relang(f.name, to, favNames) !== f.name)
+      .map((f) => prisma.favorite.update({ where: { id: f.id }, data: { name: relang(f.name, to, favNames) } })),
+  ]);
+  for (const e of mine) {
+    const name = relang(e.name, to, EXERCISE_NAMES);
+    if (name === e.name) continue;
+    try {
+      await prisma.$transaction([
+        prisma.myExercise.update({ where: { id: e.id }, data: { name } }),
+        prisma.workout.updateMany({ where: { userId: user.id, exercise: e.name }, data: { exercise: name } }),
+      ]);
+    } catch {
+      /* такое имя уже есть (записывал на обоих языках) — оставляем как было */
+    }
+  }
 }

@@ -11,10 +11,10 @@ import { adjustmentFor, weekStats, weightSeries } from '../services/stats.js';
 import { strength } from '../services/body.js';
 import { sleepOn } from '../services/sleep.js';
 import type { FullUser } from '../services/users.js';
-import { ai, FOOD_MODEL, SCALE_MODEL, takeAiQuota, type ImageInput } from './claude.js';
+import { ai, aiLangNote, FOOD_MODEL, SCALE_MODEL, takeAiQuota, type ImageInput } from './claude.js';
+import { dec, num, tr } from '../i18n.js';
 
-const num = (n: number) => Math.round(n).toLocaleString('ru-RU');
-const kg = (n: number, d = 1) => n.toFixed(d).replace('.', ',');
+const kg = (n: number, d = 1) => dec(n, d);
 const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + kg(Math.abs(n));
 const ddmm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
 
@@ -127,7 +127,7 @@ async function smart(system: string, messages: { role: 'user' | 'assistant'; con
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     output_config: { effort },
-    system,
+    system: system + aiLangNote(),
     messages: messages as never,
   });
   if (res.stop_reason === 'refusal') return null;
@@ -137,7 +137,7 @@ async function smart(system: string, messages: { role: 'user' | 'assistant'; con
 /** Быстрая дешёвая модель для коротких фраз. Не ждём дольше 8 секунд. */
 async function fast(system: string, prompt: string) {
   const res = await ai().messages.create(
-    { model: SCALE_MODEL, max_tokens: 1500, output_config: { effort: 'low' }, system, messages: [{ role: 'user', content: prompt }] },
+    { model: SCALE_MODEL, max_tokens: 1500, output_config: { effort: 'low' }, system: system + aiLangNote(), messages: [{ role: 'user', content: prompt }] },
     { timeout: 8000, maxRetries: 0 },
   );
   if (res.stop_reason === 'refusal') return null;
@@ -168,7 +168,7 @@ export async function coachChat(user: FullUser, text: string): Promise<string> {
   const question = `<данные>\n${ctx}\n</данные>\n\n${text}`;
   if (history.length && history[history.length - 1].role === 'user') history[history.length - 1].content += `\n\n${question}`;
   else history.push({ role: 'user', content: question });
-  const reply = (await smart(COACH_SYSTEM, history, 'low')) ?? 'Про это я не подскажу. Давай про еду, вес или зал 🙂';
+  const reply = (await smart(COACH_SYSTEM, history, 'low')) ?? tr('Про это я не подскажу. Давай про еду, вес или зал 🙂');
   await prisma.coachMessage.createMany({
     data: [
       { userId: user.id, role: 'user', text },
@@ -220,7 +220,7 @@ export async function dailyTip(user: FullUser): Promise<string> {
   const today = localDate(user.timezone);
   if (user.tipDate === today && user.tipText) return user.tipText;
   const g = user.goal;
-  let tip = g ? 'Ешь по плану и не пропускай перекусы: они дают треть калорий за день 💪' : 'Заполни анкету, и я посчитаю норму.';
+  let tip = g ? tr('Ешь по плану и не пропускай перекусы: они дают треть калорий за день 💪') : tr('Заполни анкету, и я посчитаю норму.');
   if (config.coachAi && g && (await takeAiQuota(user.id, user.timezone, 'text'))) {
     try {
       const week = await weekStats(user);
@@ -253,13 +253,13 @@ export async function weeklyReport(user: FullUser): Promise<{ text: string; adju
   const [w, adjustment, s] = await Promise.all([weekStats(user), adjustmentFor(user), progressSummary(user)]);
   const g = user.goal;
   let text =
-    `Итоги недели 📊\n` +
-    `• Вес: ${w.weekChange != null ? `${signed(w.weekChange)} кг по тренду` : 'мало взвешиваний'}${s ? `, сейчас ${kg(s.current)} кг, план +${kg(s.rate, 2)} в неделю` : ''}\n` +
-    `• Калории: в среднем ${num(w.avgKcal)} из ${num(w.normKcal)}, белок ${w.avgProtein} из ${w.normProtein} г\n` +
-    `• Приёмы: «поел» ${w.donePct}%, дней по плану ${w.green} из 7\n` +
-    (w.workoutDays ? `• Зал: ${w.workoutDays} трен.\n` : '') +
-    (w.sleepAvg != null ? `• Сон: в среднем ${kg(w.sleepAvg)} ч${w.sleepAvg < 7 ? ', маловато для роста' : ''}\n` : '') +
-    (g && w.avgKcal && w.avgKcal < g.kcal * 0.9 ? `\nНа следующей неделе: добирай калории перекусами, недобор в среднем ${num(g.kcal - w.avgKcal)} ккал.` : '\nТак держать 💪');
+    tr('Итоги недели 📊\n') +
+    tr('• Вес: {0}{1}\n', w.weekChange != null ? tr('{0} кг по тренду', signed(w.weekChange)) : tr('мало взвешиваний'), s ? tr(', сейчас {0} кг, план +{1} в неделю', kg(s.current), kg(s.rate, 2)) : '') +
+    tr('• Калории: в среднем {0} из {1}, белок {2} из {3} г\n', num(w.avgKcal), num(w.normKcal), w.avgProtein, w.normProtein) +
+    tr('• Приёмы: «поел» {0}%, дней по плану {1} из 7\n', w.donePct, w.green) +
+    (w.workoutDays ? tr('• Зал: {0} трен.\n', w.workoutDays) : '') +
+    (w.sleepAvg != null ? tr('• Сон: в среднем {0} ч{1}\n', kg(w.sleepAvg), w.sleepAvg < 7 ? tr(', маловато для роста') : '') : '') +
+    (g && w.avgKcal && w.avgKcal < g.kcal * 0.9 ? tr('\nНа следующей неделе: добирай калории перекусами, недобор в среднем {0} ккал.', num(g.kcal - w.avgKcal)) : tr('\nТак держать 💪'));
   if (config.coachAi && g) {
     try {
       const ctx = await coachContext(user);
@@ -304,10 +304,10 @@ export async function comparePhotos(user: FullUser, a: { date: string; image: Im
         },
       ],
       'low',
-    )) ?? 'Не получилось сравнить фото. Попробуй другие снимки при одинаковом свете и в одной позе.';
+    )) ?? tr('Не получилось сравнить фото. Попробуй другие снимки при одинаковом свете и в одной позе.');
   await prisma.coachMessage.createMany({
     data: [
-      { userId: user.id, role: 'user', text: `Сравни мои фото: ${a.date} и ${b.date}.` },
+      { userId: user.id, role: 'user', text: tr('Сравни мои фото: {0} и {1}.', a.date, b.date) },
       { userId: user.id, role: 'assistant', text: reply },
     ],
   });

@@ -3,10 +3,11 @@ import { prisma } from '../db.js';
 import { localDate } from '../core/time.js';
 import { dayTotals } from './stats.js';
 import type { FullUser } from './users.js';
+import { lang, tr } from '../i18n.js';
 
 /** Одна ячейка CSV: кавычки, если внутри точка с запятой, кавычка или перенос строки. */
 export function cell(v: unknown): string {
-  const s = v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+  const s = v == null ? '' : typeof v === 'number' ? (lang() === 'en' ? String(v) : String(v).replace('.', ',')) : String(v);
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -35,7 +36,7 @@ export async function exportFiles(user: FullUser) {
     {
       name: 'massup-days.csv',
       csv: toCsv(
-        ['Дата', 'Вес, кг', 'Съедено, ккал', 'Белок, г', 'Норма, ккал', 'Поел приёмов', 'Пропустил', 'День', 'Зал', 'Талия, см', 'Сон, ч'],
+        [tr('Дата'), tr('Вес, кг'), tr('Съедено, ккал'), tr('Белок, г'), tr('Норма, ккал'), tr('Поел приёмов'), tr('Пропустил'), tr('День'), tr('Зал'), tr('Талия, см'), tr('Сон, ч')],
         days.map((d) => [
           d.date,
           weightBy.get(d.date) ?? '',
@@ -44,8 +45,8 @@ export async function exportFiles(user: FullUser) {
           user.goal?.kcal ?? '',
           d.done,
           d.missed,
-          { green: 'по плану', yellow: 'почти', red: 'недобор', none: '' }[d.color],
-          gymDays.has(d.date) ? 'да' : '',
+          { green: tr('по плану'), yellow: tr('почти'), red: tr('недобор'), none: '' }[d.color],
+          gymDays.has(d.date) ? tr('да') : '',
           waistBy.get(d.date) ?? '',
           sleepBy.get(d.date) ?? '',
         ]),
@@ -54,13 +55,13 @@ export async function exportFiles(user: FullUser) {
     {
       name: 'massup-food.csv',
       csv: toCsv(
-        ['Дата', 'Приём', 'Что', 'Граммы', 'Ккал', 'Белки', 'Жиры', 'Углеводы', 'Источник'],
+        [tr('Дата'), tr('Приём'), tr('Что'), tr('Граммы'), tr('Ккал'), tr('Белки'), tr('Жиры'), tr('Углеводы'), tr('Источник')],
         foods.map((f) => [f.date, f.slot?.name ?? '', f.name, f.grams ?? '', f.kcal, f.protein, f.fat, f.carbs, f.source]),
       ),
     },
     {
       name: 'massup-gym.csv',
-      csv: toCsv(['Дата', 'Упражнение', 'Вес, кг', 'Повторы', 'Подходы'], workouts.map((w) => [w.date, w.exercise, w.weight, w.reps, w.sets])),
+      csv: toCsv([tr('Дата'), tr('Упражнение'), tr('Вес, кг'), tr('Повторы'), tr('Подходы')], workouts.map((w) => [w.date, w.exercise, w.weight, w.reps, w.sets])),
     },
   ];
 }

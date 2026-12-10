@@ -3,11 +3,12 @@
 // Всё состояние хранится в базе, поэтому перезапуск сервера ничего не ломает.
 import { InlineKeyboard, type Bot } from 'grammy';
 import { prisma } from '../db.js';
-import { hmToMin } from '../core/calc.js';
+import { hmToMin, SLOT_NAMES } from '../core/calc.js';
 import { inQuiet, isoWeekday, localDate, localHM } from '../core/time.js';
 import { getDay, todayLine } from '../services/day.js';
 import { topUpFor } from '../services/stats.js';
 import { sendWeeklyReport } from '../bot/bot.js';
+import { canon, setLang, tr, withLang } from '../i18n.js';
 
 const WINDOW_MIN = 10; // если сервер «проспал» минуту, догоняем в течение 10 минут
 const REPEAT_AFTER_MIN = 45; // одно мягкое повторное напоминание
@@ -23,15 +24,21 @@ const inWindow = (nowMin: number, atMin: number) => {
 const EMOJI: Record<string, string> = { Завтрак: '🍳', Перекус: '🍌', Обед: '🍛', Полдник: '🥤', Ужин: '🍲', 'Перед сном': '🥛' };
 
 function keyboard(checkId: number) {
-  return new InlineKeyboard().text('✅ Поел', `m:d:${checkId}`).text('❌ Пропустил', `m:x:${checkId}`).text('⏰ 30 мин', `m:s:${checkId}`);
+  return new InlineKeyboard().text(tr('✅ Поел'), `m:d:${checkId}`).text(tr('❌ Пропустил'), `m:x:${checkId}`).text(tr('⏰ 30 мин'), `m:s:${checkId}`);
 }
 
-export async function tick(bot: Bot, now = new Date()) {
+/** Раз в минуту: напоминания, взвешивания, итоги недели. Каждому — на его языке. */
+export function tick(bot: Bot, now = new Date()) {
+  return withLang('ru', () => tickAll(bot, now));
+}
+
+async function tickAll(bot: Bot, now: Date) {
   const users = await prisma.user.findMany({
     where: { onboarded: true, remindersOn: true, chatId: { not: null } },
     include: { goal: true, slots: { where: { enabled: true } } },
   });
   for (const u of users) {
+    setLang(u.lang);
     try {
       const date = localDate(u.timezone, now);
       const nowMin = hmToMin(localHM(u.timezone, now));
@@ -54,11 +61,11 @@ export async function tick(bot: Bot, now = new Date()) {
           create: { userId: u.id, slotId: slot.id, date, status: 'pending', remindedAt: now },
           update: kind === 'first' ? { remindedAt: now } : { status: 'pending', repeated: true, snoozeUntil: null, remindedAt: check?.remindedAt ?? now },
         });
-        const e = EMOJI[slot.name] ?? '⏰';
-        const head = kind === 'first' ? `${e} ${slot.name}, ${slot.time}` : `Напоминаю 🙂 ${slot.name}`;
+        const e = EMOJI[canon(slot.name, SLOT_NAMES)] ?? '⏰';
+        const head = kind === 'first' ? `${e} ${slot.name}, ${slot.time}` : tr('Напоминаю 🙂 {0}', slot.name);
         // В день зала полдник «после зала» больше: берём план из дня, там надбавка уже учтена.
         const plan = (await getDay(u, date)).slots.find((s) => s.id === slot.id) ?? slot;
-        const text = `${head}\n${plan.planText}\n≈ ${plan.planKcal} ккал, белок ${plan.planProtein} г\n\n${await todayLine(u, date)}`;
+        const text = tr('{0}\n{1}\n≈ {2} ккал, белок {3} г\n\n{4}', head, plan.planText, plan.planKcal, plan.planProtein, await todayLine(u, date));
         await bot.api.sendMessage(u.chatId!, text, { reply_markup: keyboard(check.id) });
       }
 
@@ -72,8 +79,8 @@ export async function tick(bot: Bot, now = new Date()) {
           const waistThisMonth = await prisma.waist.count({ where: { userId: u.id, date: { startsWith: date.slice(0, 7) } } });
           await bot.api.sendMessage(
             u.chatId!,
-            'Доброе утро! ⚖️ Взвесься натощак после туалета и пришли число, например 70,4. Можно просто сфоткать экран весов.' +
-              (waistThisMonth ? '' : '\n\n📏 И раз в месяц — талия: сантиметр на уровне пупка, на выдохе. Пришли, например, «талия 78».'),
+            tr('Доброе утро! ⚖️ Взвесься натощак после туалета и пришли число, например 70,4. Можно просто сфоткать экран весов.') +
+              (waistThisMonth ? '' : tr('\n\n📏 И раз в месяц — талия: сантиметр на уровне пупка, на выдохе. Пришли, например, «талия 78».')),
           );
         }
       }
@@ -84,7 +91,7 @@ export async function tick(bot: Bot, now = new Date()) {
         await prisma.user.update({ where: { id: u.id }, data: { lastNudge: date } });
         const d = await getDay(u, date);
         const hint = await topUpFor(u, { kcal: d.norm.kcal - d.eaten.kcal, protein: d.norm.protein - d.eaten.protein });
-        if (hint) await bot.api.sendMessage(u.chatId!, `🌙 До сна ещё есть время. ${hint.text}`);
+        if (hint) await bot.api.sendMessage(u.chatId!, tr('🌙 До сна ещё есть время. {0}', hint.text));
       }
 
       // Воскресенье вечером — итоги недели (если 20:30 попадает в тихие часы, то за полчаса до них).

@@ -3,6 +3,7 @@ import { addDays, daysBetween, paceFor, paceText, trendSeries, weeklyChange } fr
 import { localDate } from '../core/time.js';
 import type { FullUser } from './users.js';
 import { dayTotals } from './stats.js';
+import { tr } from '../i18n.js';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -53,7 +54,7 @@ export async function progressSummary(user: FullUser) {
     daysLeft: Math.max(0, daysBetween(today, g.targetDate)),
     pace,
     paceText: recentChange
-      ? `${paceText(pace, weekly, g.rate).split('.')[0]}. Норму поправили ${recentChange.date.slice(8, 10)}.${recentChange.date.slice(5, 7)} (${recentChange.kcalTo > recentChange.kcalFrom ? '+' : '−'}${Math.abs(recentChange.kcalTo - recentChange.kcalFrom)} ккал), эффект будет виден через 1–2 недели.`
+      ? tr('{0}. Норму поправили {1}.{2} ({3}{4} ккал), эффект будет виден через 1–2 недели.', paceText(pace, weekly, g.rate).split('.')[0], recentChange.date.slice(8, 10), recentChange.date.slice(5, 7), recentChange.kcalTo > recentChange.kcalFrom ? '+' : '−', Math.abs(recentChange.kcalTo - recentChange.kcalFrom))
       : paceText(pace, weekly, g.rate),
     /** Комментарий тренера к последнему взвешиванию (если оно было за последние 3 дня). */
     comment: last && last.comment && daysBetween(last.date, today) <= 3 ? last.comment : null,

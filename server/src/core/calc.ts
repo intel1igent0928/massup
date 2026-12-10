@@ -1,6 +1,7 @@
 // Все формулы проекта в одном месте (раздел 4 ТЗ). Здесь нет базы и сети —
 // только чистые функции, поэтому их легко проверять тестами (calc.test.ts).
 
+import { canon, dec, tr } from '../i18n.js';
 export type Sex = 'm' | 'f';
 export type StepsLevel = 'low' | 'mid' | 'high' | 'very';
 
@@ -160,7 +161,7 @@ export function paceFor(weekly: number | null, rate: number): Pace {
 /** +0,4 / −0,2 / 0,0 — округляем до знака, чтобы не было «−0,0». */
 const kg = (n: number) => {
   const r = Math.round(n * 10) / 10;
-  return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(1).replace('.', ',');
+  return (r > 0 ? '+' : r < 0 ? '−' : '') + dec(Math.abs(r));
 };
 
 /** Короткий честный комментарий после взвешивания. */
@@ -169,15 +170,15 @@ export function paceText(pace: Pace, weekly: number | null, rate: number): strin
   const r = kg(rate);
   switch (pace) {
     case 'unknown':
-      return 'Взвешивайся утром натощак 3–4 раза в неделю. Через неделю покажу реальный темп.';
+      return tr('Взвешивайся утром натощак 3–4 раза в неделю. Через неделю покажу реальный темп.');
     case 'fast':
-      return `${w} кг за неделю, это быстрее плана (${r}). Если пошёл живот, убавим 200 ккал.`;
+      return tr('{0} кг за неделю, это быстрее плана ({1}). Если пошёл живот, убавим 200 ккал.', w, r);
     case 'on':
-      return `${w} кг за неделю, идёшь по плану 🔥`;
+      return tr('{0} кг за неделю, идёшь по плану 🔥', w);
     case 'slow':
-      return `${w} кг за неделю, план ${r}. Чуть медленнее. Если так будет ещё неделю, добавим 200 ккал.`;
+      return tr('{0} кг за неделю, план {1}. Чуть медленнее. Если так будет ещё неделю, добавим 200 ккал.', w, r);
     case 'stall':
-      return `Вес стоит на месте (${w || '0'} кг за неделю). Добавь ещё один перекус, это +300 ккал в день.`;
+      return tr('Вес стоит на месте ({0} кг за неделю). Добавь ещё один перекус, это +300 ккал в день.', w || '0');
   }
 }
 
@@ -254,21 +255,29 @@ const BASIC_PLAN: Record<string, string> = {
   Ужин: 'Мясо или рыба + гарнир + овощи',
   'Перед сном': 'Молоко, кефир или йогурт',
 };
+const LIGHT_BREAKFAST = 'Что-то лёгкое: молочный коктейль, кефир с бананом или йогурт';
+/** Стандартные приёмы пищи. Русские имена — ключи, человеку показываем на его языке. */
+export const SLOT_NAMES = Object.keys(BASIC_PLAN);
+/** Стандартные подсказки к приёмам — чтобы переводить их при смене языка. */
+export const PLAN_TEXTS = [...Object.values(BASIC_PLAN), LIGHT_BREAKFAST];
+
+/** Подсказка к приёму на языке человека. Имя приёма может быть и «Завтрак», и «Breakfast». */
 export function basicPlan(name: string, morningAppetite = true): string | null {
-  if (name === 'Завтрак' && !morningAppetite) return 'Что-то лёгкое: молочный коктейль, кефир с бананом или йогурт';
-  return BASIC_PLAN[name] ?? null;
+  const key = canon(name, SLOT_NAMES);
+  if (key === 'Завтрак' && !morningAppetite) return tr(LIGHT_BREAKFAST);
+  return BASIC_PLAN[key] ? tr(BASIC_PLAN[key]) : null;
 }
 
 export function defaultSlots(o: { kcal: number; protein: number; morningAppetite: boolean; wakeTime: string; sleepTime: string }): SlotTemplate[] {
   const wake = hmToMin(o.wakeTime);
   const sleep = hmToMin(o.sleepTime) <= wake ? hmToMin(o.sleepTime) + 1440 : hmToMin(o.sleepTime);
   const rows: [string, number, string | null, number][] = [
-    ['Завтрак', wake + 30, basicPlan('Завтрак', o.morningAppetite), 0.22],
-    ['Перекус', 11 * 60, basicPlan('Перекус', o.morningAppetite), 0.1],
-    ['Обед', 14 * 60, basicPlan('Обед', o.morningAppetite), 0.25],
-    ['Полдник', 17 * 60 + 30, basicPlan('Полдник', o.morningAppetite), 0.15],
-    ['Ужин', 20 * 60, basicPlan('Ужин', o.morningAppetite), 0.18],
-    ['Перед сном', sleep - 60, basicPlan('Перед сном', o.morningAppetite), 0.1],
+    [tr('Завтрак'), wake + 30, basicPlan(tr('Завтрак'), o.morningAppetite), 0.22],
+    [tr('Перекус'), 11 * 60, basicPlan(tr('Перекус'), o.morningAppetite), 0.1],
+    [tr('Обед'), 14 * 60, basicPlan(tr('Обед'), o.morningAppetite), 0.25],
+    [tr('Полдник'), 17 * 60 + 30, basicPlan(tr('Полдник'), o.morningAppetite), 0.15],
+    [tr('Ужин'), 20 * 60, basicPlan(tr('Ужин'), o.morningAppetite), 0.18],
+    [tr('Перед сном'), sleep - 60, basicPlan(tr('Перед сном'), o.morningAppetite), 0.1],
   ];
   return rows.map(([name, min, planText, share]) => ({
     name,
@@ -298,7 +307,7 @@ export function postGymSlot<T extends { name: string }>(slots: T[]): T | null {
 export function withTraining<T extends { name: string; planKcal: number; planText: string }>(slots: T[], bonus: number) {
   const target = bonus > 0 ? postGymSlot(slots) : null;
   return {
-    slots: slots.map((s) => (s === target ? { ...s, planKcal: s.planKcal + bonus, planText: `${s.planText} · после зала +${bonus} ккал` } : s)),
+    slots: slots.map((s) => (s === target ? { ...s, planKcal: s.planKcal + bonus, planText: tr('{0} · после зала +{1} ккал', s.planText, bonus) } : s)),
     slot: target?.name ?? null,
   };
 }

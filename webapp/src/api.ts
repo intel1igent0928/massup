@@ -1,10 +1,11 @@
 // Запросы к нашему серверу + типы данных.
 import { inTelegram, tg } from './tg';
+import { lang, tr, type Lang } from './i18n';
 
 const auth = inTelegram ? `tma ${tg!.initData}` : 'dev';
 
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const headers: Record<string, string> = { Authorization: auth };
+  const headers: Record<string, string> = { Authorization: auth, 'x-lang': lang };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(`/api${path}`, {
     method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
@@ -12,14 +13,14 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? 'Нет связи с сервером');
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? tr('Нет связи с сервером'));
   return data as T;
 }
 
 /** Картинка, которую отдаёт сервер только хозяину (фото тела): грузим с подписью и делаем локальную ссылку. */
 export async function apiBlobUrl(path: string): Promise<string> {
   const res = await fetch(`/api${path}`, { headers: { Authorization: auth } });
-  if (!res.ok) throw new Error('Фото не загрузилось');
+  if (!res.ok) throw new Error(tr('Фото не загрузилось'));
   return URL.createObjectURL(await res.blob());
 }
 
@@ -56,6 +57,7 @@ export type TodayPart = 'tip' | 'sleep' | 'goal' | 'hint' | 'gym';
 
 export interface User {
   firstName: string | null;
+  lang: Lang;
   onboarded: boolean;
   timezone: string;
   profile: Profile;

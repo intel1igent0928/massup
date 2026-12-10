@@ -8,6 +8,7 @@ import { ErrorBox, I, Segmented, Spinner, useToast } from '../ui';
 import { IntakeChart } from '../components/IntakeChart';
 import { BodySection } from '../components/Body';
 import { DaySheet } from '../sheets/DaySheet';
+import { tr } from '../i18n';
 
 type Range = 'month' | 'all';
 const DAY_MS = 86_400_000;
@@ -78,7 +79,7 @@ function WeightChart({ p, range }: { p: Progress; range: Range }) {
 
   return (
     <div ref={box} style={{ position: 'relative' }}>
-      <svg width={w} height={H} role="img" aria-label="График веса" onPointerDown={onPointer} onPointerMove={(e) => e.buttons && onPointer(e)} onPointerLeave={() => setHover(null)} style={{ display: 'block', touchAction: 'pan-y' }}>
+      <svg width={w} height={H} role="img" aria-label={tr('График веса')} onPointerDown={onPointer} onPointerMove={(e) => e.buttons && onPointer(e)} onPointerLeave={() => setHover(null)} style={{ display: 'block', touchAction: 'pan-y' }}>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="var(--line)" />
@@ -95,7 +96,7 @@ function WeightChart({ p, range }: { p: Progress; range: Range }) {
             {range === 'all' && (
               <g>
                 <circle cx={x(p.plan.targetDate)} cy={y(p.plan.target)} r="6" fill="var(--card)" stroke="var(--green)" strokeWidth="3" />
-                <text x={x(p.plan.targetDate) - 10} y={y(p.plan.target) - 10} textAnchor="end" fontSize="12" fontWeight="800" fill="var(--green)">цель {kg(p.plan.target)}</text>
+                <text x={x(p.plan.targetDate) - 10} y={y(p.plan.target) - 10} textAnchor="end" fontSize="12" fontWeight="800" fill="var(--green)">{tr('цель')}{' '}{kg(p.plan.target)}</text>
               </g>
             )}
           </>
@@ -129,15 +130,15 @@ function WeightChart({ p, range }: { p: Progress; range: Range }) {
           >
             {dateShort(h.date)}
             <div>
-              {h.weight != null ? `${kg(h.weight)} кг, ` : ''}тренд {kg(h.trend)}
+              {h.weight != null ? tr('{0} кг, ', kg(h.weight)) : ''}{tr('тренд')}{' '}{kg(h.trend)}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
       <div className="row tiny muted" style={{ gap: 14, marginTop: 4, fontWeight: 700 }}>
-        <span className="row" style={{ gap: 6 }}><span style={{ width: 16, height: 4, borderRadius: 2, background: 'var(--blue)' }} /> тренд</span>
-        <span className="row" style={{ gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--blue)', opacity: 0.3 }} /> взвешивания</span>
-        {p.plan && <span className="row" style={{ gap: 6 }}><span style={{ width: 16, borderTop: '2px dashed var(--ink3)' }} /> план</span>}
+        <span className="row" style={{ gap: 6 }}><span style={{ width: 16, height: 4, borderRadius: 2, background: 'var(--blue)' }} /> {tr('тренд')}</span>
+        <span className="row" style={{ gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--blue)', opacity: 0.3 }} /> {tr('взвешивания')}</span>
+        {p.plan && <span className="row" style={{ gap: 6 }}><span style={{ width: 16, borderTop: '2px dashed var(--ink3)' }} /> {tr('план')}</span>}
       </div>
     </div>
   );
@@ -152,20 +153,20 @@ const CAL_STYLE: Record<Progress['days'][number]['color'], React.CSSProperties> 
   today: { background: 'var(--card)', color: 'var(--blue)', boxShadow: 'inset 0 0 0 2px var(--blue)' },
   future: { color: 'var(--ink3)', opacity: 0.5 },
 };
-const CAL_LABEL: Record<Progress['days'][number]['color'], string> = { green: 'по плану', yellow: 'почти', red: 'недобор', none: 'нет данных', today: 'сегодня', future: '' };
+const CAL_LABEL: Record<Progress['days'][number]['color'], string> = { green: tr('по плану'), yellow: tr('почти'), red: tr('недобор'), none: tr('нет данных'), today: tr('сегодня'), future: '' };
 
 function Calendar({ p, onMonth, onDay }: { p: Progress; onMonth: (m: string) => void; onDay: (date: string) => void }) {
   const lead = weekdayMon0(`${p.month}-01`);
   const canNext = p.month < p.today.slice(0, 7);
   return (
-    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label="Календарь">
+    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label={tr('Календарь')}>
       <div className="between">
-        <button className="icon-btn" aria-label="Прошлый месяц" onClick={() => onMonth(addMonths(p.month, -1))}><I.left size={18} /></button>
+        <button className="icon-btn" aria-label={tr('Прошлый месяц')} onClick={() => onMonth(addMonths(p.month, -1))}><I.left size={18} /></button>
         <b>{monthTitle(p.month)}</b>
-        <button className="icon-btn" aria-label="Следующий месяц" disabled={!canNext} onClick={() => onMonth(addMonths(p.month, 1))}><I.right size={18} /></button>
+        <button className="icon-btn" aria-label={tr('Следующий месяц')} disabled={!canNext} onClick={() => onMonth(addMonths(p.month, 1))}><I.right size={18} /></button>
       </div>
       <div className="cal tiny muted" style={{ fontWeight: 800 }}>
-        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => <div key={d}>{d}</div>)}
+        {[tr('Пн'), tr('Вт'), tr('Ср'), tr('Чт'), tr('Пт'), tr('Сб'), tr('Вс')].map((d) => <div key={d}>{d}</div>)}
       </div>
       <motion.div key={p.month} className="cal" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         {Array.from({ length: lead }, (_, i) => <div key={`e${i}`} />)}
@@ -175,7 +176,7 @@ function Calendar({ p, onMonth, onDay }: { p: Progress; onMonth: (m: string) => 
             className="cal-day num"
             style={CAL_STYLE[d.color]}
             disabled={d.color === 'future'}
-            aria-label={`${dateShort(d.date)}: ${CAL_LABEL[d.color] || 'впереди'}`}
+            aria-label={`${dateShort(d.date)}: ${CAL_LABEL[d.color] || tr('впереди')}`}
             onClick={() => {
               haptic.select();
               onDay(d.date);
@@ -185,7 +186,7 @@ function Calendar({ p, onMonth, onDay }: { p: Progress; onMonth: (m: string) => 
           </button>
         ))}
       </motion.div>
-      <div className="tiny muted">Нажми на день, чтобы исправить отметки или дописать еду.</div>
+      <div className="tiny muted">{tr('Нажми на день, чтобы исправить отметки или дописать еду.')}</div>
       <div className="row tiny" style={{ gap: 12, flexWrap: 'wrap', fontWeight: 700, color: 'var(--ink2)' }}>
         {(['green', 'yellow', 'red'] as const).map((c) => (
           <span key={c} className="row" style={{ gap: 6 }}>
@@ -216,7 +217,7 @@ export function ProgressScreen({ aiEnabled, coachAi }: { aiEnabled: boolean; coa
     haptic.tap();
     try {
       await api(`/weight/${id}`, { method: 'DELETE' });
-      toast('Взвешивание удалено');
+      toast(tr('Взвешивание удалено'));
       load(p?.month);
     } catch (e) {
       toast((e as Error).message);
@@ -231,14 +232,14 @@ export function ProgressScreen({ aiEnabled, coachAi }: { aiEnabled: boolean; coa
 
   return (
     <div className="screen">
-      <h1 className="h1">Прогресс</h1>
+      <h1 className="h1">{tr('Прогресс')}</h1>
 
       {s && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           {[
-            { t: 'За неделю', v: s.weekly != null ? `${signedKg(s.weekly)} кг` : 'пока рано', c: s.pace === 'on' ? 'var(--green)' : s.pace === 'stall' ? 'var(--red)' : 'var(--ink)' },
-            { t: 'Набрано', v: `${signedKg(s.current - s.start)} кг`, c: 'var(--blue)' },
-            { t: 'Осталось', v: `${kg(s.left)} кг`, c: 'var(--ink)' },
+            { t: tr('За неделю'), v: s.weekly != null ? tr('{0} кг', signedKg(s.weekly)) : tr('пока рано'), c: s.pace === 'on' ? 'var(--green)' : s.pace === 'stall' ? 'var(--red)' : 'var(--ink)' },
+            { t: tr('Набрано'), v: tr('{0} кг', signedKg(s.current - s.start)), c: 'var(--blue)' },
+            { t: tr('Осталось'), v: tr('{0} кг', kg(s.left)), c: 'var(--ink)' },
           ].map((b, i) => (
             <motion.div key={b.t} className="card" style={{ padding: 12 }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
               <div className="tiny muted" style={{ fontWeight: 700 }}>{b.t}</div>
@@ -248,9 +249,9 @@ export function ProgressScreen({ aiEnabled, coachAi }: { aiEnabled: boolean; coa
         </div>
       )}
 
-      <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label="Вес">
-        <Segmented id="chart-range" value={range} onChange={(r) => { haptic.select(); setRange(r); }} options={[{ value: 'month', label: '30 дней' }, { value: 'all', label: 'Весь путь' }]} />
-        {p.series.length ? <WeightChart p={p} range={range} /> : <div className="small muted" style={{ padding: 20, textAlign: 'center' }}>Взвесься, и здесь появится график.</div>}
+      <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label={tr('Вес')}>
+        <Segmented id="chart-range" value={range} onChange={(r) => { haptic.select(); setRange(r); }} options={[{ value: 'month', label: tr('30 дней') }, { value: 'all', label: tr('Весь путь') }]} />
+        {p.series.length ? <WeightChart p={p} range={range} /> : <div className="small muted" style={{ padding: 20, textAlign: 'center' }}>{tr('Взвесься, и здесь появится график.')}</div>}
         {s && <div className="small" style={{ color: 'var(--ink2)' }}>{s.paceText}</div>}
       </section>
 
@@ -260,8 +261,8 @@ export function ProgressScreen({ aiEnabled, coachAi }: { aiEnabled: boolean; coa
         <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="card row" style={{ background: 'var(--orange-soft)' }}>
           <span style={{ fontSize: 28 }}>🔥</span>
           <div>
-            <b>{p.streak} {plural(p.streak, 'день', 'дня', 'дней')} подряд по плану</b>
-            <div className="small muted">Не прерывай серию, мышцы любят стабильность.</div>
+            <b>{p.streak} {plural(p.streak, tr('день'), tr('дня'), tr('дней'))} {tr('подряд по плану')}</b>
+            <div className="small muted">{tr('Не прерывай серию, мышцы любят стабильность.')}</div>
           </div>
         </motion.div>
       )}
@@ -270,9 +271,9 @@ export function ProgressScreen({ aiEnabled, coachAi }: { aiEnabled: boolean; coa
 
       <BodySection aiEnabled={coachAi} />
 
-      <section className="col" style={{ gap: 6 }} aria-label="Взвешивания">
-        <h2 className="h2" style={{ marginTop: 6 }}>Взвешивания</h2>
-        {!p.weighIns.length && <div className="small muted">Пока нет.</div>}
+      <section className="col" style={{ gap: 6 }} aria-label={tr('Взвешивания')}>
+        <h2 className="h2" style={{ marginTop: 6 }}>{tr('Взвешивания')}</h2>
+        {!p.weighIns.length && <div className="small muted">{tr('Пока нет.')}</div>}
         <AnimatePresence initial={false}>
           {list.map((wi, i) => {
             const prev = p.weighIns[i + 1];
@@ -281,14 +282,14 @@ export function ProgressScreen({ aiEnabled, coachAi }: { aiEnabled: boolean; coa
               <motion.div key={wi.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }} className="between" style={{ padding: '10px 4px', borderBottom: '1px solid var(--line)' }}>
                 <span className="row" style={{ gap: 8 }}>
                   <span className="small muted" style={{ width: 64, fontWeight: 700 }}>{dateShort(wi.date)}</span>
-                  <b className="num">{kg(wi.weight)} кг</b>
-                  {wi.source === 'photo' && <span style={{ color: 'var(--ink3)', display: 'flex' }} title="с фото"><I.camera size={16} /></span>}
+                  <b className="num">{kg(wi.weight)} {tr('кг')}</b>
+                  {wi.source === 'photo' && <span style={{ color: 'var(--ink3)', display: 'flex' }} title={tr('с фото')}><I.camera size={16} /></span>}
                 </span>
                 <span className="row" style={{ gap: 4 }}>
                   {diff != null && Math.abs(diff) >= 0.05 && (
                     <span className="tiny num" style={{ fontWeight: 800, color: diff > 0 ? 'var(--green)' : 'var(--ink3)' }}>{signedKg(diff)}</span>
                   )}
-                  <button aria-label={`Удалить взвешивание ${dateShort(wi.date)}`} onClick={() => removeWeigh(wi.id)} style={{ width: 34, height: 34, color: 'var(--ink3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <button aria-label={tr('Удалить взвешивание {0}', dateShort(wi.date))} onClick={() => removeWeigh(wi.id)} style={{ width: 34, height: 34, color: 'var(--ink3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <I.x size={16} />
                   </button>
                 </span>
@@ -298,7 +299,7 @@ export function ProgressScreen({ aiEnabled, coachAi }: { aiEnabled: boolean; coa
         </AnimatePresence>
         {p.weighIns.length > 7 && (
           <button className="link small" style={{ padding: 10 }} onClick={() => setAll((v) => !v)}>
-            {all ? 'Свернуть' : `Показать все (${p.weighIns.length})`}
+            {all ? tr('Свернуть') : tr('Показать все ({0})', p.weighIns.length)}
           </button>
         )}
       </section>

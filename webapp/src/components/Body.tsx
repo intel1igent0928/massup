@@ -7,6 +7,7 @@ import { fileToDataUrl } from '../img';
 import { haptic } from '../tg';
 import { I, Picker, Sheet, Spinner, Stepper, useToast } from '../ui';
 import { w as wfmt } from '../sheets/Workout';
+import { tr } from '../i18n';
 
 // ---------- фото: грузим с подписью и держим в памяти ----------
 const urlCache = new Map<number, Promise<string>>();
@@ -46,7 +47,7 @@ function WaistSheet({ open, onClose, initial, onSaved }: { open: boolean; onClos
     try {
       onSaved(await api<BodyData>('/waist', { body: { cm } }));
       haptic.success();
-      toast(`Записал талию ${kg(cm)} см`);
+      toast(tr('Записал талию {0} см', kg(cm)));
       onClose();
     } catch (e) {
       toast((e as Error).message);
@@ -55,11 +56,11 @@ function WaistSheet({ open, onClose, initial, onSaved }: { open: boolean; onClos
     }
   };
   return (
-    <Sheet open={open} onClose={onClose} title="Талия">
-      <div className="small muted">Сантиметр на уровне пупка, утром, на спокойном выдохе. Раз в месяц хватает.</div>
-      <Stepper label="обхват талии" value={cm} step={0.5} min={50} max={150} format={(n) => kg(n)} suffix="см" onChange={setCm} />
+    <Sheet open={open} onClose={onClose} title={tr('Талия')}>
+      <div className="small muted">{tr('Сантиметр на уровне пупка, утром, на спокойном выдохе. Раз в месяц хватает.')}</div>
+      <Stepper label={tr('обхват талии')} value={cm} step={0.5} min={50} max={150} format={(n) => kg(n)} suffix={tr('см')} onChange={setCm} />
       <button className="btn btn-primary" disabled={saving} onClick={save}>
-        {saving ? <Spinner /> : `Записать ${kg(cm)} см`}
+        {saving ? <Spinner /> : tr('Записать {0} см', kg(cm))}
       </button>
     </Sheet>
   );
@@ -80,27 +81,27 @@ function WaistCard({ b, onBody }: { b: BodyData; onBody: (b: BodyData) => void }
     }
   };
   return (
-    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label="Талия">
+    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label={tr('Талия')}>
       <div className="between">
         <div className="row" style={{ gap: 8 }}>
           <span style={{ color: 'var(--blue)', display: 'flex' }}><I.ruler /></span>
-          <b>Талия</b>
+          <b>{tr('Талия')}</b>
         </div>
-        {b.waistDue && <span className="pill" style={{ background: 'var(--yellow-soft)', color: 'var(--yellow-ink)' }}>пора измерить</span>}
+        {b.waistDue && <span className="pill" style={{ background: 'var(--yellow-soft)', color: 'var(--yellow-ink)' }}>{tr('пора измерить')}</span>}
       </div>
       {last ? (
         <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
           <span className="num" style={{ fontSize: 30, fontWeight: 900 }}>{kg(last.cm)}</span>
-          <span style={{ fontWeight: 800 }}>см</span>
+          <span style={{ fontWeight: 800 }}>{tr('см')}</span>
           {diff != null && (
             <span className="small muted num" style={{ fontWeight: 700 }}>
               {diff > 0 ? '+' : diff < 0 ? '−' : ''}
-              {kg(Math.abs(diff))} с {dateShort(first.date)}
+              {kg(Math.abs(diff))} {tr('с')}{' '}{dateShort(first.date)}
             </span>
           )}
         </div>
       ) : (
-        <div className="small muted">Вес растёт, а талия почти нет — значит, растут мышцы, а не живот. Измеряй раз в месяц.</div>
+        <div className="small muted">{tr('Вес растёт, а талия почти нет — значит, растут мышцы, а не живот. Измеряй раз в месяц.')}</div>
       )}
       {b.waistNote && <div className="small" style={{ fontWeight: 600 }}>{b.waistNote}</div>}
       {b.waists.length > 1 && (
@@ -109,8 +110,8 @@ function WaistCard({ b, onBody }: { b: BodyData; onBody: (b: BodyData) => void }
             <div key={x.id} className="between small" style={{ padding: '4px 0', borderBottom: '1px solid var(--line)' }}>
               <span className="muted" style={{ fontWeight: 700 }}>{dateShort(x.date)}</span>
               <span className="row" style={{ gap: 2 }}>
-                <b className="num">{kg(x.cm)} см</b>
-                <button aria-label={`Удалить замер ${dateShort(x.date)}`} onClick={() => remove(x.id)} style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink3)' }}>
+                <b className="num">{kg(x.cm)} {tr('см')}</b>
+                <button aria-label={tr('Удалить замер {0}', dateShort(x.date))} onClick={() => remove(x.id)} style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink3)' }}>
                   <I.x size={14} />
                 </button>
               </span>
@@ -119,8 +120,7 @@ function WaistCard({ b, onBody }: { b: BodyData; onBody: (b: BodyData) => void }
         </div>
       )}
       <button className="btn btn-soft btn-sm" style={{ width: '100%' }} onClick={() => setOpen(true)}>
-        Записать талию
-      </button>
+        {tr('Записать талию')}</button>
       <WaistSheet open={open} onClose={() => setOpen(false)} initial={last?.cm ?? 78} onSaved={onBody} />
     </section>
   );
@@ -156,7 +156,7 @@ function CompareSheet({ b, open, onClose, aiEnabled }: { b: BodyData; open: bool
     <div className="grow">
       <span className="label">{label}</span>
       <Picker
-        title={`Фото «${label.toLowerCase()}»`}
+        title={tr('Фото «{0}»', label.toLowerCase())}
         value={value}
         options={b.photos.map((p) => ({ value: p.id, label: dateShort(p.date) }))}
         onChange={(v) => {
@@ -167,20 +167,20 @@ function CompareSheet({ b, open, onClose, aiEnabled }: { b: BodyData; open: bool
     </div>
   );
   return (
-    <Sheet open={open} onClose={onClose} title="Было / стало">
+    <Sheet open={open} onClose={onClose} title={tr('Было / стало')}>
       <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
         <div className="grow col" style={{ gap: 8 }}>
-          {pick(a, setA, 'Было')}
-          {a != null && <Photo id={a} alt="Было" />}
+          {pick(a, setA, tr('Было'))}
+          {a != null && <Photo id={a} alt={tr('Было')} />}
         </div>
         <div className="grow col" style={{ gap: 8 }}>
-          {pick(c, setC, 'Стало')}
-          {c != null && <Photo id={c} alt="Стало" />}
+          {pick(c, setC, tr('Стало'))}
+          {c != null && <Photo id={c} alt={tr('Стало')} />}
         </div>
       </div>
       {aiEnabled && a !== c && (
         <button className="btn btn-soft" disabled={asking} onClick={ask}>
-          {asking ? <Spinner /> : <I.spark />} {asking ? 'Тренер смотрит…' : 'Что скажет тренер'}
+          {asking ? <Spinner /> : <I.spark />} {asking ? tr('Тренер смотрит…') : tr('Что скажет тренер')}
         </button>
       )}
       <AnimatePresence>
@@ -204,17 +204,17 @@ function PhotoSheet({ id, date, onClose, onBody }: { id: number | null; date: st
     try {
       onBody(await api<BodyData>(`/photos/${id}`, { method: 'DELETE' }));
       urlCache.delete(id);
-      toast('Фото удалено');
+      toast(tr('Фото удалено'));
       onClose();
     } catch (e) {
       toast((e as Error).message);
     }
   };
   return (
-    <Sheet open={id !== null} onClose={onClose} title={date ? dateShort(date) : 'Фото'}>
-      {id != null && <Photo id={id} alt={`Фото ${date}`} style={{ borderRadius: 20 }} />}
+    <Sheet open={id !== null} onClose={onClose} title={date ? dateShort(date) : tr('Фото')}>
+      {id != null && <Photo id={id} alt={tr('Фото {0}', date)} style={{ borderRadius: 20 }} />}
       <button className="btn btn-danger" onClick={remove}>
-        <I.trash /> {confirm ? 'Точно удалить? Нажми ещё раз' : 'Удалить фото'}
+        <I.trash /> {confirm ? tr('Точно удалить? Нажми ещё раз') : tr('Удалить фото')}
       </button>
     </Sheet>
   );
@@ -232,7 +232,7 @@ function PhotosCard({ b, onBody, aiEnabled }: { b: BodyData; onBody: (b: BodyDat
       const image = await fileToDataUrl(file, 1280, 0.85);
       onBody(await api<BodyData>('/photos', { body: { image } }));
       haptic.success();
-      toast('Фото сохранено');
+      toast(tr('Фото сохранено'));
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -241,17 +241,17 @@ function PhotosCard({ b, onBody, aiEnabled }: { b: BodyData; onBody: (b: BodyDat
     }
   };
   return (
-    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label="Фото тела">
+    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label={tr('Фото тела')}>
       <div className="row" style={{ gap: 8 }}>
         <span style={{ color: 'var(--blue)', display: 'flex' }}><I.image /></span>
-        <b>Фото тела</b>
+        <b>{tr('Фото тела')}</b>
       </div>
-      <div className="small muted">Раз в 2–4 недели, при одном свете и в одной позе. Видишь их только ты, удалить можно в любой момент.</div>
+      <div className="small muted">{tr('Раз в 2–4 недели, при одном свете и в одной позе. Видишь их только ты, удалить можно в любой момент.')}</div>
       {b.photos.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           {[...b.photos].reverse().slice(0, 6).map((p) => (
-            <button key={p.id} onClick={() => setView(p)} style={{ position: 'relative' }} aria-label={`Фото ${dateShort(p.date)}`}>
-              <Photo id={p.id} alt={`Фото ${p.date}`} />
+            <button key={p.id} onClick={() => setView(p)} style={{ position: 'relative' }} aria-label={tr('Фото {0}', dateShort(p.date))}>
+              <Photo id={p.id} alt={tr('Фото {0}', p.date)} />
               <span className="tiny" style={{ position: 'absolute', left: 6, bottom: 6, background: 'rgba(29,33,48,.7)', color: '#fff', borderRadius: 8, padding: '2px 6px', fontWeight: 800 }}>{dateShort(p.date)}</span>
             </button>
           ))}
@@ -260,12 +260,10 @@ function PhotosCard({ b, onBody, aiEnabled }: { b: BodyData; onBody: (b: BodyDat
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
       <div className="row" style={{ gap: 8 }}>
         <button className="btn btn-soft btn-sm" style={{ flex: 1 }} disabled={uploading} onClick={() => fileRef.current?.click()}>
-          {uploading ? <Spinner /> : <I.camera size={18} />} Добавить фото
-        </button>
+          {uploading ? <Spinner /> : <I.camera size={18} />} {tr('Добавить фото')}</button>
         {b.photos.length >= 2 && (
           <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={() => setCompare(true)}>
-            Было / стало
-          </button>
+            {tr('Было / стало')}</button>
         )}
       </div>
       <PhotoSheet id={view?.id ?? null} date={view?.date ?? ''} onClose={() => setView(null)} onBody={onBody} />
@@ -278,10 +276,10 @@ function PhotosCard({ b, onBody, aiEnabled }: { b: BodyData; onBody: (b: BodyDat
 function LiftsCard({ b }: { b: BodyData }) {
   if (!b.lifts.length) return null;
   return (
-    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label="Рабочие веса">
+    <section className="card col" style={{ background: 'var(--card)', border: '1.5px solid var(--line)' }} aria-label={tr('Рабочие веса')}>
       <div className="row" style={{ gap: 8 }}>
         <span style={{ color: 'var(--violet)', display: 'flex' }}><I.dumbbell /></span>
-        <b>Рабочие веса</b>
+        <b>{tr('Рабочие веса')}</b>
       </div>
       {b.lifts.map((l) => {
         const d = l.last.weight - l.first.weight;
@@ -289,16 +287,16 @@ function LiftsCard({ b }: { b: BodyData }) {
           <div key={l.exercise} className="between small" style={{ padding: '6px 0', borderBottom: '1px solid var(--line)' }}>
             <span>
               <b>{l.exercise}</b>
-              <span className="muted">, {l.sessions} трен.</span>
+              <span className="muted">, {l.sessions} {tr('трен.')}</span>
             </span>
             <span className="num" style={{ fontWeight: 800 }}>
-              {l.first.weight > 0 || l.last.weight > 0 ? `${wfmt(l.first.weight)} → ${wfmt(l.last.weight)} кг` : `${l.first.reps} → ${l.last.reps} повт.`}
+              {l.first.weight > 0 || l.last.weight > 0 ? tr('{0} → {1} кг', wfmt(l.first.weight), wfmt(l.last.weight)) : tr('{0} → {1} повт.', l.first.reps, l.last.reps)}
               {d > 0 && <span style={{ color: 'var(--green)', marginLeft: 6 }}>+{wfmt(d)}</span>}
             </span>
           </div>
         );
       })}
-      <div className="tiny muted">Веса растут — значит, растут мышцы, а не живот.</div>
+      <div className="tiny muted">{tr('Веса растут — значит, растут мышцы, а не живот.')}</div>
     </section>
   );
 }
@@ -311,8 +309,8 @@ export function BodySection({ aiEnabled }: { aiEnabled: boolean }) {
   }, []);
   if (!b) return null;
   return (
-    <section className="col" aria-label="Тело">
-      <h2 className="h2" style={{ marginTop: 6 }}>Тело</h2>
+    <section className="col" aria-label={tr('Тело')}>
+      <h2 className="h2" style={{ marginTop: 6 }}>{tr('Тело')}</h2>
       <WaistCard b={b} onBody={setB} />
       <PhotosCard b={b} onBody={setB} aiEnabled={aiEnabled} />
       <LiftsCard b={b} />

@@ -2,13 +2,14 @@
 import { prisma } from '../db.js';
 import { localDate } from '../core/time.js';
 import type { FullUser } from './users.js';
+import { tr } from '../i18n.js';
 
 /** Оценка сна простыми словами. Для роста мышц нужно 7–9 часов. */
 export function sleepNote(hours: number) {
-  if (hours < 6) return 'Мало. Мышцы растут во сне, попробуй лечь на час раньше.';
-  if (hours < 7) return 'Чуть маловато, лучше 7–9 часов.';
-  if (hours <= 9.5) return 'То что надо для роста 💪';
-  return 'Много, но не страшно.';
+  if (hours < 6) return tr('Мало. Мышцы растут во сне, попробуй лечь на час раньше.');
+  if (hours < 7) return tr('Чуть маловато, лучше 7–9 часов.');
+  if (hours <= 9.5) return tr('То что надо для роста 💪');
+  return tr('Много, но не страшно.');
 }
 
 /** Сохранить сон за ночь перед `date` (по умолчанию сегодня). Округляем до получаса. */

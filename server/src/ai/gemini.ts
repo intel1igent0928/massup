@@ -5,6 +5,7 @@ import { ApiError, GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { config } from '../config.js';
 import type { ImageInput } from './claude.js';
+import { locale, tr } from '../i18n.js';
 
 let client: GoogleGenAI | null = null;
 const gemini = () => (client ??= new GoogleGenAI({ apiKey: config.geminiKey }));
@@ -12,7 +13,7 @@ const gemini = () => (client ??= new GoogleGenAI({ apiKey: config.geminiKey }));
 /** Бесплатный лимит Google на сегодня закончился у всех моделей (он общий на весь бот). */
 export class AiDayLimitError extends Error {
   constructor() {
-    super('Бесплатный лимит Gemini на сегодня закончился');
+    super(tr('Бесплатный лимит Gemini на сегодня закончился'));
   }
 }
 
@@ -74,11 +75,11 @@ export async function geminiJson<T>(models: string[], q: Ask<T>): Promise<T | nu
 
 /** Понятный текст ошибки Gemini или null, если ошибка не от Gemini. */
 export function geminiErrorText(err: unknown, resetAt: string): string | null {
-  if (err instanceof AiDayLimitError) return `Бесплатный лимит ИИ на сегодня закончился 😔 Он обновится ${resetAt}. А пока добавь еду вручную или из «Моего».`;
+  if (err instanceof AiDayLimitError) return tr('Бесплатный лимит ИИ на сегодня закончился 😔 Он обновится {0}. А пока добавь еду вручную или из «Моего».', resetAt);
   if (!(err instanceof ApiError)) return null;
-  if (err.status === 429) return 'ИИ сейчас занят, попробуй через минуту.';
-  if ([400, 401, 403].includes(err.status) && /api.?key/i.test(err.message)) return 'Ключ ИИ не подошёл. Проверь GEMINI_API_KEY в настройках сервера.';
-  return 'ИИ сейчас недоступен, попробуй позже или введи вручную.';
+  if (err.status === 429) return tr('ИИ сейчас занят, попробуй через минуту.');
+  if ([400, 401, 403].includes(err.status) && /api.?key/i.test(err.message)) return tr('Ключ ИИ не подошёл. Проверь GEMINI_API_KEY в настройках сервера.');
+  return tr('ИИ сейчас недоступен, попробуй позже или введи вручную.');
 }
 
 /** Когда обновится бесплатный лимит Google: в полночь по Калифорнии. Время показываем по часовому поясу человека. */
@@ -87,11 +88,11 @@ export function geminiResetAt(timezone?: string): string {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now);
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
   const minsLeft = 24 * 60 - (get('hour') * 60 + get('minute'));
-  if (!timezone) return `через ${Math.max(1, Math.round(minsLeft / 60))} ч`;
+  if (!timezone) return tr('через {0} ч', Math.max(1, Math.round(minsLeft / 60)));
   const at = new Date(now.getTime() + minsLeft * 60_000);
   try {
-    return `в ${new Intl.DateTimeFormat('ru-RU', { timeZone: timezone, hour: '2-digit', minute: '2-digit' }).format(at)}`;
+    return tr('в {0}', new Intl.DateTimeFormat(locale(), { timeZone: timezone, hour: '2-digit', minute: '2-digit' }).format(at));
   } catch {
-    return `через ${Math.max(1, Math.round(minsLeft / 60))} ч`;
+    return tr('через {0} ч', Math.max(1, Math.round(minsLeft / 60)));
   }
 }

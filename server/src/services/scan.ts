@@ -9,6 +9,7 @@ import { localDate } from '../core/time.js';
 import { analyzeFood, type FoodAnalysis, type FoodQA, type ImageInput } from '../ai/claude.js';
 import { addFood, getDay, type FoodItemInput } from './day.js';
 import { UserError, type FullUser } from './users.js';
+import { tr } from '../i18n.js';
 
 /** Сколько раз ИИ может переспросить про одну тарелку. Дальше считает как есть. */
 export const MAX_QUESTIONS = 2;
@@ -56,7 +57,7 @@ export type ScanView = ReturnType<typeof scanView>;
 
 async function findScan(userId: number, id: number) {
   const s = await prisma.foodScan.findFirst({ where: { id, userId } });
-  if (!s) throw new UserError('Этого снимка уже нет в истории.');
+  if (!s) throw new UserError(tr('Этого снимка уже нет в истории.'));
   return s;
 }
 
@@ -70,7 +71,7 @@ async function imageOf(s: FoodScan): Promise<ImageInput | undefined> {
 /** Спросить ИИ и сохранить ответ. Вопрос остаётся, только если это еда и лимит вопросов не исчерпан. */
 async function analyze(s: FoodScan, image: ImageInput | undefined, qa: FoodQA[]) {
   const r = await analyzeFood({ text: s.text, image, qa });
-  if (!r) throw new UserError('ИИ не смог разобрать. Попробуй описать словами.');
+  if (!r) throw new UserError(tr('ИИ не смог разобрать. Попробуй описать словами.'));
   const asks = r.is_food && r.items.length > 0 && Boolean(r.question.trim()) && qa.length < MAX_QUESTIONS;
   if (!asks) {
     r.question = '';

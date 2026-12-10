@@ -4,8 +4,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { api, type CoachMsg } from '../api';
 import { haptic } from '../tg';
 import { ErrorBox, I, Spinner, useToast } from '../ui';
+import { tr } from '../i18n';
 
-const QUICK = ['Чем добрать сегодня?', 'Что съесть сейчас?', 'Список покупок на неделю', 'Почему вес стоит?', 'Что есть перед залом?'];
+const QUICK = [tr('Чем добрать сегодня?'), tr('Что съесть сейчас?'), tr('Список покупок на неделю'), tr('Почему вес стоит?'), tr('Что есть перед залом?')];
 
 function Bubble({ m }: { m: CoachMsg }) {
   const mine = m.role === 'user';
@@ -17,7 +18,7 @@ function Bubble({ m }: { m: CoachMsg }) {
       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
       style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%' }}
     >
-      {m.kind === 'report' && <div className="tiny" style={{ fontWeight: 800, color: 'var(--blue)', margin: '0 0 4px 4px' }}>Отчёт за неделю</div>}
+      {m.kind === 'report' && <div className="tiny" style={{ fontWeight: 800, color: 'var(--blue)', margin: '0 0 4px 4px' }}>{tr('Отчёт за неделю')}</div>}
       <div
         style={{
           background: mine ? 'var(--blue)' : m.kind === 'report' ? 'var(--blue-soft)' : 'var(--surface)',
@@ -38,7 +39,7 @@ function Bubble({ m }: { m: CoachMsg }) {
 
 function Typing() {
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ alignSelf: 'flex-start', background: 'var(--surface)', borderRadius: '20px 20px 20px 6px', padding: '14px 16px', display: 'flex', gap: 5 }} aria-label="Тренер печатает">
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ alignSelf: 'flex-start', background: 'var(--surface)', borderRadius: '20px 20px 20px 6px', padding: '14px 16px', display: 'flex', gap: 5 }} aria-label={tr('Тренер печатает')}>
       {[0, 1, 2].map((i) => (
         <motion.span key={i} animate={{ y: [0, -4, 0], opacity: [0.4, 1, 0.4] }} transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15 }} style={{ width: 7, height: 7, borderRadius: 4, background: 'var(--ink3)' }} />
       ))}
@@ -107,7 +108,7 @@ export function Coach({ aiEnabled, foodAi }: { aiEnabled: boolean; foodAi: boole
       await api('/coach', { method: 'DELETE' });
       setMsgs([]);
       setConfirmClear(false);
-      toast('Чат очищен');
+      toast(tr('Чат очищен'));
     } catch (e) {
       toast((e as Error).message);
     }
@@ -116,36 +117,35 @@ export function Coach({ aiEnabled, foodAi }: { aiEnabled: boolean; foodAi: boole
   return (
     <div className="screen" style={{ paddingBottom: aiEnabled ? 'calc(170px + var(--safe-bottom))' : undefined }}>
       <header className="between">
-        <h1 className="h1">Тренер</h1>
+        <h1 className="h1">{tr('Тренер')}</h1>
         {!!msgs?.length && (
           <button className="btn btn-sm btn-ghost" onClick={clear} style={{ color: confirmClear ? 'var(--red)' : 'var(--ink2)' }}>
-            <I.trash size={18} /> {confirmClear ? 'Точно очистить?' : 'Очистить'}
+            <I.trash size={18} /> {confirmClear ? tr('Точно очистить?') : tr('Очистить')}
           </button>
         )}
       </header>
 
       {!aiEnabled && (
         <div className="card col" style={{ background: 'var(--yellow-soft)' }}>
-          <b>{foodAi ? 'Вопросы тренеру выключены' : 'ИИ пока не подключён'}</b>
+          <b>{foodAi ? tr('Вопросы тренеру выключены') : tr('ИИ пока не подключён')}</b>
           <div className="small">
             {foodAi
-              ? 'Сейчас работает бесплатный ИИ: он считает еду в «Камере». Итоги недели приходят сюда и в бот, их считают формулы.'
-              : 'Тренер заработает, когда на сервере будет ключ ИИ. Как подключить — в README, раздел «ИИ».'}
+              ? tr('Сейчас работает бесплатный ИИ: он считает еду в «Камере». Итоги недели приходят сюда и в бот, их считают формулы.')
+              : tr('Тренер заработает, когда на сервере будет ключ ИИ. Как подключить — в README, раздел «ИИ».')}
           </div>
         </div>
       )}
       {err && <ErrorBox text={err} onRetry={load} />}
       {!msgs && !err && (
         <div className="row small muted">
-          <Spinner /> Загружаю…
-        </div>
+          <Spinner /> {tr('Загружаю…')}</div>
       )}
 
       {msgs && (
         <div className="col" style={{ gap: 10 }} aria-live="polite">
           {msgs.length === 0 && (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="col" style={{ gap: 12 }}>
-              <Bubble m={{ id: 0, role: 'assistant', kind: 'chat', at: '', text: 'Привет 💪 Я знаю твою норму, вес и что ты сегодня съел. Спрашивай про еду, белок, сон или зал — отвечу под тебя.' }} />
+              <Bubble m={{ id: 0, role: 'assistant', kind: 'chat', at: '', text: tr('Привет 💪 Я знаю твою норму, вес и что ты сегодня съел. Спрашивай про еду, белок, сон или зал — отвечу под тебя.') }} />
               {aiEnabled && (
                 <div className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
                   {QUICK.slice(0, 4).map((q) => (
@@ -190,8 +190,8 @@ export function Coach({ aiEnabled, foodAi }: { aiEnabled: boolean; foodAi: boole
                 rows={1}
                 value={text}
                 maxLength={1000}
-                placeholder="Спроси тренера…"
-                aria-label="Сообщение тренеру"
+                placeholder={tr('Спроси тренера…')}
+                aria-label={tr('Сообщение тренеру')}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -201,7 +201,7 @@ export function Coach({ aiEnabled, foodAi }: { aiEnabled: boolean; foodAi: boole
                 }}
                 style={{ minHeight: 46, borderRadius: 23, padding: '11px 16px', fontSize: 16, lineHeight: 1.4, background: 'var(--surface)', border: 0 }}
               />
-              <motion.button whileTap={{ scale: 0.9 }} type="submit" className="icon-btn" disabled={!text.trim() || sending} aria-label="Отправить" style={{ width: 46, height: 46, background: 'var(--blue)', color: '#fff' }}>
+              <motion.button whileTap={{ scale: 0.9 }} type="submit" className="icon-btn" disabled={!text.trim() || sending} aria-label={tr('Отправить')} style={{ width: 46, height: 46, background: 'var(--blue)', color: '#fff' }}>
                 {sending ? <Spinner /> : <I.send size={20} />}
               </motion.button>
             </form>

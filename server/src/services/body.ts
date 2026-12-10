@@ -8,6 +8,7 @@ import { weightSeries } from './stats.js';
 import type { FullUser } from './users.js';
 
 import { EXERCISE_CATALOG, exerciseName } from '../core/exercises.js';
+import { tr } from '../i18n.js';
 
 /**
  * Свои упражнения по порядку. В первый раз берём те, что уже записывал:
@@ -54,7 +55,7 @@ export async function workoutDay(user: FullUser, date: string) {
     date,
     items: today.map((w) => ({ id: w.id, exercise: w.exercise, weight: w.weight, reps: w.reps, sets: w.sets, ...tip(w.exercise) })),
     exercises: mine.map((name) => ({ name, ...tip(name) })),
-    catalog: EXERCISE_CATALOG,
+    catalog: EXERCISE_CATALOG.map((g) => ({ name: tr(g.name), items: g.items.map((x) => tr(x)) })),
   };
 }
 

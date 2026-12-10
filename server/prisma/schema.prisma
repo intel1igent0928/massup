@@ -18,6 +18,8 @@ model User {
   chatId          String?
   firstName       String?
   timezone        String   @default("Asia/Tashkent")
+  // Язык бота и приложения: ru или en.
+  lang            String   @default("ru")
   createdAt       DateTime @default(now())
   onboarded       Boolean  @default(false)
   sex             String   @default("m")
