@@ -1,0 +1,295 @@
+// Схема базы: Postgres (бесплатно в Neon). Адреса берутся из .env или из настроек Vercel:
+// DATABASE_URL — через пул соединений (для приложения), DATABASE_URL_UNPOOLED — напрямую (для изменения схемы).
+// Если подключить Neon прямо в Vercel (Storage), обе переменные появятся сами.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+model User {
+  id              Int      @id @default(autoincrement())
+  telegramId      String   @unique
+  chatId          String?
+  firstName       String?
+  timezone        String   @default("Asia/Tashkent")
+  createdAt       DateTime @default(now())
+  onboarded       Boolean  @default(false)
+  sex             String   @default("m")
+  age             Int      @default(20)
+  heightCm        Float    @default(180)
+  stepsLevel      String   @default("high")
+  workoutsPerWeek Int      @default(3)
+  morningAppetite Boolean  @default(true)
+  restrictions    String   @default("")
+  wakeTime        String   @default("07:30")
+  sleepTime       String   @default("23:30")
+  quietFrom       String   @default("23:30")
+  quietTo         String   @default("07:30")
+  weighDays       String   @default("1,3,5")
+  remindersOn     Boolean  @default(true)
+  lastWeighRemind String?
+  lastNudge       String?
+  lastReport      String?
+  adjustSnooze    String?
+  tipDate         String?
+  tipText         String?
+  /** Что спрятать на «Сегодня»: tip, sleep, goal, hint, gym (через запятую). */
+  todayHide       String   @default("")
+  /** Выбрал ли свои упражнения (или мы взяли их из истории). */
+  gymSetup        Boolean  @default(false)
+
+  goal        Goal?
+  weighIns    WeighIn[]
+  slots       MealSlot[]
+  checks      MealCheck[]
+  foods       FoodEntry[]
+  favorites   Favorite[]
+  recipes     Recipe[]
+  aiUsage     AiUsage[]
+  pendingFood PendingFood[]
+  coach       CoachMessage[]
+  workouts    Workout[]
+  waists      Waist[]
+  photos      BodyPhoto[]
+  normChanges NormChange[]
+  sleeps      Sleep[]
+  scans       FoodScan[]
+  exercises   MyExercise[]
+}
+
+model Goal {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startWeight  Float
+  startDate    String
+  targetWeight Float
+  targetDate   String
+  tdee         Int
+  kcal         Int
+  protein      Int
+  fat          Int
+  carbs        Int
+  rate         Float
+  updatedAt    DateTime @updatedAt
+}
+
+model WeighIn {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        String
+  at          DateTime @default(now())
+  weight      Float
+  source      String   @default("manual")
+  photoFileId String?
+  comment     String?
+
+  @@index([userId, date])
+}
+
+model MealSlot {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  time        String
+  planText    String      @default("")
+  planKcal    Int         @default(0)
+  planProtein Int         @default(0)
+  enabled     Boolean     @default(true)
+  checks      MealCheck[]
+  foods       FoodEntry[]
+}
+
+model MealCheck {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slotId      Int
+  slot        MealSlot  @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  date        String
+  status      String    @default("pending")
+  remindedAt  DateTime?
+  repeated    Boolean   @default(false)
+  snoozeUntil DateTime?
+
+  @@unique([slotId, date])
+  @@index([userId, date])
+}
+
+model FoodEntry {
+  id      Int       @id @default(autoincrement())
+  userId  Int
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date    String
+  at      DateTime  @default(now())
+  slotId  Int?
+  slot    MealSlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  name    String
+  grams   Float?
+  kcal    Int
+  protein Float     @default(0)
+  fat     Float     @default(0)
+  carbs   Float     @default(0)
+  source  String    @default("manual")
+
+  @@index([userId, date])
+}
+
+model Favorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  grams     Float?
+  kcal      Int
+  protein   Float
+  fat       Float
+  carbs     Float
+  uses      Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Recipe {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  ingredients String
+  kcal        Int
+  protein     Float
+  fat         Float
+  carbs       Float
+  createdAt   DateTime @default(now())
+}
+
+model AiUsage {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date   String
+  kind   String
+  count  Int    @default(0)
+
+  @@unique([userId, date, kind])
+}
+
+model PendingFood {
+  id        String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payload   String
+  createdAt DateTime @default(now())
+}
+
+// Чат с ИИ-тренером. kind: chat — обычное сообщение, report — отчёт за неделю.
+model CoachMessage {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+  text      String
+  kind      String   @default("chat")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// Одно упражнение за день: рабочий вес × повторы × подходы.
+model Workout {
+  id       Int      @id @default(autoincrement())
+  userId   Int
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date     String
+  exercise String
+  weight   Float
+  reps     Int
+  sets     Int
+  at       DateTime @default(now())
+
+  @@unique([userId, date, exercise])
+  @@index([userId, exercise])
+}
+
+model Waist {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date   String
+  cm     Float
+
+  @@unique([userId, date])
+}
+
+// Фото тела хранятся файлами на сервере (папка DATA_DIR), отдаются только хозяину.
+model BodyPhoto {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      String
+  file      String
+  createdAt DateTime @default(now())
+}
+
+// История изменений нормы калорий: когда, на сколько и почему.
+model NormChange {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      String
+  kcalFrom  Int
+  kcalTo    Int
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+// Сон: сколько спал в ночь перед этой датой (отметка утром).
+model Sleep {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date   String
+  hours  Float
+
+  @@unique([userId, date])
+}
+
+// «Камера»: фото или описание еды, которое посчитал ИИ. Это история, по ней видно, что и когда снимал.
+// status: asking — ИИ задал вопрос и ждёт ответа, ready — посчитано, но ещё не записано, saved — записано в приём пищи.
+// result — последний ответ ИИ (JSON), после записи в нём уже исправленные тобой продукты.
+model FoodScan {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  date      String
+  file      String?
+  text      String   @default("")
+  qa        String   @default("[]")
+  result    String?
+  status    String   @default("asking")
+  slotName  String?
+  savedDate String?
+  kcal      Int      @default(0)
+  protein   Float    @default(0)
+
+  @@index([userId, createdAt])
+}
+
+// Свои упражнения: из каталога или вписанные вручную. На экране тренировки только они.
+model MyExercise {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String
+  sort   Int    @default(0)
+
+  @@unique([userId, name])
+}

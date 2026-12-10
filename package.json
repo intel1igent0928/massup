@@ -1,0 +1,28 @@
+{
+  "name": "massup",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "server",
+    "webapp"
+  ],
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "setup": "npm install && npm run db -w server",
+    "dev": "concurrently -k -n server,app -c blue,magenta \"npm run dev -w server\" \"npm run dev -w webapp\"",
+    "build": "npm run build -w webapp",
+    "start": "npm run start -w server",
+    "test": "npm test -w server",
+    "check": "npm run typecheck -w server && npm run typecheck -w webapp && tsc --noEmit -p api",
+    "vercel-build": "prisma generate --schema server/prisma/schema.prisma && prisma db push --skip-generate --schema server/prisma/schema.prisma && npm run build -w webapp"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "rollup": "npm:@rollup/wasm-node@^4.50.0"
+  },
+  "overrides": {
+    "rollup": "$rollup"
+  }
+}
