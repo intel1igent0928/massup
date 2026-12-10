@@ -78,9 +78,9 @@ export function App() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
           {tab === 'today' && <Today me={me} onUser={setUser} />}
-          {tab === 'coach' && <Coach aiEnabled={me.aiEnabled} />}
+          {tab === 'coach' && <Coach aiEnabled={me.coachAi} foodAi={me.aiEnabled} />}
           {tab === 'camera' && <Camera me={me} shot={shot} onShotUsed={() => setShot(null)} openCamera={openCamera} onGoToday={() => setTab('today')} />}
-          {tab === 'progress' && <ProgressScreen aiEnabled={me.aiEnabled} />}
+          {tab === 'progress' && <ProgressScreen aiEnabled={me.aiEnabled} coachAi={me.coachAi} />}
           {tab === 'settings' && <Settings me={me} onUser={setUser} onEditGoal={() => setEditingGoal(true)} onDeleted={() => { setMe(null); setTab('today'); load(); }} />}
         </motion.div>
       </AnimatePresence>

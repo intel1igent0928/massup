@@ -1,4 +1,5 @@
 // ИИ: еда по фото или тексту → КБЖУ, фото весов → вес.
+// Работает на Claude или на бесплатном Gemini (см. config.aiProvider и gemini.ts).
 // Ответы приходят строго в формате JSON (structured outputs), поэтому их не надо «выковыривать» из текста.
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -7,6 +8,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { localDate } from '../core/time.js';
+import { geminiErrorText, geminiJson, geminiResetAt } from './gemini.js';
 
 /** Еда и чат — умная модель, весы — быстрая и дешёвая (как в ТЗ). */
 export const FOOD_MODEL = 'claude-sonnet-5-5';
@@ -69,6 +71,10 @@ export async function analyzeFood(input: { text?: string; image?: ImageInput; qa
     text += '\n\nЯ уже ответил на твои вопросы:\n' + input.qa.map((x) => `— ${x.q}\n  Ответ: ${x.a}`).join('\n');
     text += '\nПересчитай с учётом ответов. ' + (input.qa.length >= 2 ? 'Больше ничего не спрашивай: question — пустая строка, options — пустой список.' : 'Спроси ещё только если без этого ошибка будет больше 150 ккал.');
   }
+  if (config.aiProvider === 'gemini') {
+    return geminiJson([config.geminiModel, config.geminiLiteModel], { system: FOOD_SYSTEM, text, image: input.image, schema: FoodAnalysisSchema });
+  }
+
   const content = input.image
     ? [
         { type: 'image' as const, source: { type: 'base64' as const, media_type: input.image.mediaType, data: input.image.data } },
@@ -103,6 +109,16 @@ unit — "kg", если на дисплее явно не написано lb. c
 
 /** Фото весов → вес в кг. null, если на фото не весы или число не разобрать. */
 export async function readScale(image: ImageInput): Promise<{ weight: number; confidence: number } | null> {
+  const r = config.aiProvider === 'gemini'
+    ? await geminiJson([config.geminiLiteModel, config.geminiModel], { system: SCALE_SYSTEM, text: 'Какой вес на весах?', image, schema: ScaleSchema, maxTokens: 2048 })
+    : await claudeScale(image);
+  if (!r || !r.is_scale || !(r.weight > 0)) return null;
+  const kg = r.unit === 'lb' ? r.weight * 0.4536 : r.weight;
+  if (kg < 30 || kg > 250) return null;
+  return { weight: Math.round(kg * 10) / 10, confidence: Math.max(0, Math.min(1, r.confidence)) };
+}
+
+async function claudeScale(image: ImageInput) {
   const res = await ai().messages.parse({
     model: SCALE_MODEL,
     max_tokens: 2000,
@@ -119,11 +135,7 @@ export async function readScale(image: ImageInput): Promise<{ weight: number; co
     ],
   });
   if (res.stop_reason === 'refusal') return null;
-  const r = res.parsed_output;
-  if (!r || !r.is_scale || !(r.weight > 0)) return null;
-  const kg = r.unit === 'lb' ? r.weight * 0.4536 : r.weight;
-  if (kg < 30 || kg > 250) return null;
-  return { weight: Math.round(kg * 10) / 10, confidence: Math.max(0, Math.min(1, r.confidence)) };
+  return res.parsed_output;
 }
 
 /** Дневной лимит запросов к ИИ на человека, чтобы не улетели деньги. true — можно. */
@@ -138,9 +150,18 @@ export async function takeAiQuota(userId: number, timezone: string, kind: 'photo
   return row.count <= limit;
 }
 
-/** Понятный текст ошибки для человека, без технических подробностей. */
-export function aiErrorText(err: unknown): string {
-  if (err instanceof Anthropic.AuthenticationError) return 'Ключ ИИ не подошёл. Проверь ANTHROPIC_API_KEY в .env.';
+/** Что сказать, когда дневной лимит человека закончился. */
+export function limitText(kind: 'photo' | 'text' | 'chat'): string {
+  if (kind === 'photo') return `На сегодня лимит фото закончился (${config.aiPhotoLimit} в день). Завтра снова можно, а пока добавь еду вручную или из «Моего».`;
+  if (kind === 'text') return `На сегодня лимит ИИ закончился (${config.aiTextLimit} запросов в день). Добавь еду вручную или из «Моего».`;
+  return 'На сегодня лимит вопросов тренеру закончился. Завтра продолжим 💪';
+}
+
+/** Понятный текст ошибки для человека, без технических подробностей. timezone — чтобы сказать, когда обновится бесплатный лимит. */
+export function aiErrorText(err: unknown, timezone?: string): string {
+  const g = geminiErrorText(err, geminiResetAt(timezone));
+  if (g) return g;
+  if (err instanceof Anthropic.AuthenticationError) return 'Ключ ИИ не подошёл. Проверь ANTHROPIC_API_KEY в настройках сервера.';
   if (err instanceof Anthropic.RateLimitError) return 'ИИ сейчас перегружен, попробуй через минуту.';
   if (err instanceof Anthropic.APIError) return 'ИИ сейчас недоступен, попробуй позже или введи вручную.';
   return 'Не получилось посчитать. Попробуй ещё раз или введи вручную.';

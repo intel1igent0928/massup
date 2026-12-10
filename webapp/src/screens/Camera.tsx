@@ -550,6 +550,11 @@ export function Camera({ me, shot, onShotUsed, openCamera, onGoToday }: { me: Me
             </motion.form>
           )}
         </AnimatePresence>
+        {me.aiProvider === 'gemini' && (
+          <div className="small muted" style={{ textAlign: 'center' }}>
+            Бесплатный ИИ: до {me.photoLimit} фото в день. Фото смотрит Google, так что снимай только еду.
+          </div>
+        )}
         {history}
       </>
     );

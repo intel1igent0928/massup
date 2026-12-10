@@ -352,7 +352,13 @@ export function Settings({ me, onUser, onEditGoal, onDeleted }: { me: Me; onUser
 
       <div className="card small row" style={{ background: me.aiEnabled ? 'var(--green-soft)' : 'var(--yellow-soft)', marginTop: 8 }}>
         <I.spark />
-        <span>{me.aiEnabled ? 'ИИ подключён: считает еду по фото и тексту, читает весы, отвечает как тренер.' : 'ИИ не подключён. Нужен ключ в .env на сервере.'}</span>
+        <span>
+          {me.aiProvider === 'gemini'
+            ? `Бесплатный ИИ (Gemini): считает еду по фото и тексту и читает весы, до ${me.photoLimit} фото в день. Вопросы тренеру выключены.`
+            : me.aiEnabled
+              ? 'ИИ подключён: считает еду по фото и тексту, читает весы, отвечает как тренер.'
+              : 'ИИ не подключён. Нужен ключ ИИ на сервере.'}
+        </span>
       </div>
 
       <MyData onDeleted={onDeleted} />

@@ -16,7 +16,7 @@ import { exportFiles } from '../services/export.js';
 import { saveSleep, sleepNote, sleepOn } from '../services/sleep.js';
 import { sendShopping, shoppingFor } from '../services/shopping.js';
 import { answerScan, deleteScan, listScans, saveScan, scanPhoto, startScan } from '../services/scan.js';
-import { aiErrorText, analyzeFood, parseDataUrl, readScale, takeAiQuota } from '../ai/claude.js';
+import { aiErrorText, analyzeFood, limitText, parseDataUrl, readScale, takeAiQuota } from '../ai/claude.js';
 import { chatHistory, coachChat, comparePhotos, dailyTip, weighInWithComment } from '../ai/coach.js';
 import { getBotApi } from '../bot/botApi.js';
 import { InputFile } from 'grammy';
@@ -73,7 +73,16 @@ export async function apiRoutes(app: FastifyInstance) {
   // ---------- профиль и цель ----------
   app.get('/me', async (req) => {
     const last = await prisma.weighIn.findFirst({ where: { userId: req.user.id }, orderBy: [{ date: 'desc' }, { at: 'desc' }], select: { weight: true } });
-    return { user: publicUser(req.user), aiEnabled: config.aiEnabled, cameraAi: config.aiEnabled || config.aiFake, today: today(req.user), lastWeight: last?.weight ?? null };
+    return {
+      user: publicUser(req.user),
+      aiEnabled: config.aiEnabled,
+      aiProvider: config.aiFake && !config.aiEnabled ? 'fake' : config.aiProvider,
+      cameraAi: config.aiEnabled || config.aiFake,
+      coachAi: config.coachAi,
+      photoLimit: config.aiPhotoLimit,
+      today: today(req.user),
+      lastWeight: last?.weight ?? null,
+    };
   });
 
   app.post('/plan/preview', async (req) => previewPlan(body(PlanInputSchema, req)));
@@ -265,11 +274,11 @@ export async function apiRoutes(app: FastifyInstance) {
 
   // ---------- ИИ ----------
   app.post('/ai/food', async (req, reply) => {
-    if (!config.aiEnabled) return reply.code(400).send({ error: 'ИИ не подключён. Впиши ANTHROPIC_API_KEY в .env или добавь еду вручную.' });
+    if (!config.aiEnabled) return reply.code(400).send({ error: 'ИИ не подключён. Нужен ключ ИИ на сервере, а пока добавь еду вручную.' });
     const b = body(z.object({ text: z.string().max(500).optional(), image: z.string().max(8_000_000).optional() }), req);
     const image = b.image ? parseDataUrl(b.image) : undefined;
     if (!b.text?.trim() && !image) throw new UserError('Напиши, что съел, или пришли фото.');
-    if (!(await takeAiQuota(req.user.id, req.user.timezone, image ? 'photo' : 'text'))) throw new UserError('На сегодня лимит запросов к ИИ закончился. Добавь вручную или из «Моего».');
+    if (!(await takeAiQuota(req.user.id, req.user.timezone, image ? 'photo' : 'text'))) throw new UserError(limitText(image ? 'photo' : 'text'));
     try {
       const result = await analyzeFood({ text: b.text, image: image ?? undefined });
       if (!result) throw new UserError('ИИ не смог разобрать. Попробуй описать словами.');
@@ -277,7 +286,7 @@ export async function apiRoutes(app: FastifyInstance) {
     } catch (err) {
       if (err instanceof UserError) throw err;
       req.log.error(err);
-      throw new UserError(aiErrorText(err));
+      throw new UserError(aiErrorText(err, req.user.timezone));
     }
   });
 
@@ -289,7 +298,7 @@ export async function apiRoutes(app: FastifyInstance) {
     } catch (err) {
       if (err instanceof UserError) throw err;
       req.log.error(err);
-      throw new UserError(aiErrorText(err));
+      throw new UserError(aiErrorText(err, req.user.timezone));
     }
   }
 
@@ -301,7 +310,7 @@ export async function apiRoutes(app: FastifyInstance) {
     const image = b.image ? parseDataUrl(b.image) : null;
     if (b.image && !image) throw new UserError('Не получилось прочитать фото. Попробуй ещё раз.');
     if (!b.text?.trim() && !image) throw new UserError('Сфоткай еду или напиши, что съел.');
-    if (!(await takeAiQuota(req.user.id, req.user.timezone, image ? 'photo' : 'text'))) throw new UserError('На сегодня лимит ИИ закончился. Добавь еду вручную на «Сегодня».');
+    if (!(await takeAiQuota(req.user.id, req.user.timezone, image ? 'photo' : 'text'))) throw new UserError(limitText(image ? 'photo' : 'text'));
     return viaAi(req, () => startScan(req.user, { image: image ?? undefined, text: b.text?.trim() }));
   });
 
@@ -332,7 +341,7 @@ export async function apiRoutes(app: FastifyInstance) {
     const b = body(z.object({ image: z.string().max(8_000_000) }), req);
     const image = parseDataUrl(b.image);
     if (!image) throw new UserError('Не получилось прочитать фото.');
-    if (!(await takeAiQuota(req.user.id, req.user.timezone, 'photo'))) throw new UserError('На сегодня лимит фото закончился. Введи вес вручную.');
+    if (!(await takeAiQuota(req.user.id, req.user.timezone, 'photo'))) throw new UserError(`На сегодня лимит фото закончился (${config.aiPhotoLimit} в день). Введи вес вручную.`);
     try {
       const r = await readScale(image);
       if (!r) throw new UserError('Не вижу цифр на весах. Сфоткай экран ближе или введи вручную.');
@@ -340,24 +349,26 @@ export async function apiRoutes(app: FastifyInstance) {
     } catch (err) {
       if (err instanceof UserError) throw err;
       req.log.error(err);
-      throw new UserError(aiErrorText(err));
+      throw new UserError(aiErrorText(err, req.user.timezone));
     }
   });
 
   // ---------- ИИ-тренер ----------
-  const needAi = (reply: FastifyReply) => reply.code(400).send({ error: 'ИИ не подключён. Нужен ключ в .env на сервере (см. README).' });
+  /** Вопросы тренеру и сравнение фото тела работают только на Claude (на бесплатном Gemini выключены). */
+  const needCoach = (reply: FastifyReply) =>
+    reply.code(400).send({ error: config.aiEnabled ? 'Вопросы тренеру сейчас выключены. Еду ИИ считает в «Камере».' : 'ИИ не подключён. Нужен ключ ИИ на сервере (см. README).' });
 
-  app.get('/coach', async (req) => ({ messages: await chatHistory(req.user.id), aiEnabled: config.aiEnabled }));
+  app.get('/coach', async (req) => ({ messages: await chatHistory(req.user.id), aiEnabled: config.coachAi }));
 
   app.post('/coach', async (req, reply) => {
-    if (!config.aiEnabled) return needAi(reply);
+    if (!config.coachAi) return needCoach(reply);
     const b = body(z.object({ text: z.string().trim().min(1).max(1000) }), req);
     if (!(await takeAiQuota(req.user.id, req.user.timezone, 'chat'))) throw new UserError('На сегодня лимит сообщений тренеру закончился. Завтра продолжим 💪');
     try {
       return { reply: await coachChat(req.user, b.text) };
     } catch (err) {
       req.log.error(err);
-      throw new UserError(aiErrorText(err));
+      throw new UserError(aiErrorText(err, req.user.timezone));
     }
   });
 
@@ -449,7 +460,7 @@ export async function apiRoutes(app: FastifyInstance) {
   });
 
   app.post('/photos/compare', async (req, reply) => {
-    if (!config.aiEnabled) return needAi(reply);
+    if (!config.coachAi) return needCoach(reply);
     const b = body(z.object({ a: z.number().int(), b: z.number().int() }), req);
     const rows = await prisma.bodyPhoto.findMany({ where: { userId: req.user.id, id: { in: [b.a, b.b] } } });
     const pa = rows.find((r) => r.id === b.a);
@@ -462,7 +473,7 @@ export async function apiRoutes(app: FastifyInstance) {
       return { reply: await comparePhotos(req.user, { date: pa.date, image: jpeg(fa) }, { date: pb.date, image: jpeg(fb) }) };
     } catch (err) {
       req.log.error(err);
-      throw new UserError(aiErrorText(err));
+      throw new UserError(aiErrorText(err, req.user.timezone));
     }
   });
 

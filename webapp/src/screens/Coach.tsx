@@ -46,7 +46,8 @@ function Typing() {
   );
 }
 
-export function Coach({ aiEnabled }: { aiEnabled: boolean }) {
+/** aiEnabled — можно задавать вопросы тренеру; foodAi — ИИ вообще подключён (хотя бы считает еду). */
+export function Coach({ aiEnabled, foodAi }: { aiEnabled: boolean; foodAi: boolean }) {
   const toast = useToast();
   const [msgs, setMsgs] = useState<CoachMsg[] | null>(null);
   const [err, setErr] = useState('');
@@ -125,8 +126,12 @@ export function Coach({ aiEnabled }: { aiEnabled: boolean }) {
 
       {!aiEnabled && (
         <div className="card col" style={{ background: 'var(--yellow-soft)' }}>
-          <b>ИИ пока не подключён</b>
-          <div className="small">Тренер заработает, когда на сервере будет ключ ИИ. Как подключить — в README, раздел «ИИ».</div>
+          <b>{foodAi ? 'Вопросы тренеру выключены' : 'ИИ пока не подключён'}</b>
+          <div className="small">
+            {foodAi
+              ? 'Сейчас работает бесплатный ИИ: он считает еду в «Камере». Итоги недели приходят сюда и в бот, их считают формулы.'
+              : 'Тренер заработает, когда на сервере будет ключ ИИ. Как подключить — в README, раздел «ИИ».'}
+          </div>
         </div>
       )}
       {err && <ErrorBox text={err} onRetry={load} />}

@@ -1,5 +1,6 @@
 // ИИ-тренер (этап 4): чат с контекстом, комментарий после взвешивания, отчёт за неделю, совет дня,
 // сравнение фото тела. Умная модель — Sonnet 5.5 (с запасной моделью на стороне сервера), быстрые мелочи — Haiku 5.5.
+// Всё это только на Claude (config.coachAi). На бесплатном Gemini советы и отчёт считаются по формулам.
 import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { localDate, localHM } from '../core/time.js';
@@ -189,7 +190,7 @@ const WEIGH_SYSTEM = `Ты тренер по набору мышечной ма�
 /** Записать вес и получить короткий комментарий тренера. Без ИИ — правило из формул. */
 export async function weighInWithComment(user: FullUser, weight: number, source: 'manual' | 'photo' | 'bot') {
   const summary = await addWeighIn(user, weight, source);
-  if (!summary || !config.aiEnabled) return summary;
+  if (!summary || !config.coachAi) return summary;
   if (!(await takeAiQuota(user.id, user.timezone, 'text'))) return summary;
   try {
     const series = await weightSeries(user);
@@ -220,7 +221,7 @@ export async function dailyTip(user: FullUser): Promise<string> {
   if (user.tipDate === today && user.tipText) return user.tipText;
   const g = user.goal;
   let tip = g ? 'Ешь по плану и не пропускай перекусы: они дают треть калорий за день 💪' : 'Заполни анкету, и я посчитаю норму.';
-  if (config.aiEnabled && g && (await takeAiQuota(user.id, user.timezone, 'text'))) {
+  if (config.coachAi && g && (await takeAiQuota(user.id, user.timezone, 'text'))) {
     try {
       const week = await weekStats(user);
       const s = await progressSummary(user);
@@ -259,7 +260,7 @@ export async function weeklyReport(user: FullUser): Promise<{ text: string; adju
     (w.workoutDays ? `• Зал: ${w.workoutDays} трен.\n` : '') +
     (w.sleepAvg != null ? `• Сон: в среднем ${kg(w.sleepAvg)} ч${w.sleepAvg < 7 ? ', маловато для роста' : ''}\n` : '') +
     (g && w.avgKcal && w.avgKcal < g.kcal * 0.9 ? `\nНа следующей неделе: добирай калории перекусами, недобор в среднем ${num(g.kcal - w.avgKcal)} ккал.` : '\nТак держать 💪');
-  if (config.aiEnabled && g) {
+  if (config.coachAi && g) {
     try {
       const ctx = await coachContext(user);
       const extra = adjustment ? `\nСистема предлагает поправить норму: ${adjustment.delta > 0 ? '+' : '−'}${Math.abs(adjustment.delta)} ккал. Причина: ${adjustment.reason} Упомяни это одной фразой (кнопка будет под отчётом).` : '';

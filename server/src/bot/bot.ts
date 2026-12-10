@@ -15,7 +15,7 @@ import { saveSleep, sleepNote } from '../services/sleep.js';
 import { shoppingFor } from '../services/shopping.js';
 import { shoppingText } from '../core/shopping.js';
 import { markScanSaved, recordBotScan } from '../services/scan.js';
-import { aiErrorText, analyzeFood, readScale, takeAiQuota, type FoodAnalysis, type ImageInput } from '../ai/claude.js';
+import { aiErrorText, analyzeFood, limitText, readScale, takeAiQuota, type FoodAnalysis, type ImageInput } from '../ai/claude.js';
 import { coachChat, isQuestion, weeklyReport, weighInWithComment } from '../ai/coach.js';
 
 const kg = (n: number) => n.toFixed(1).replace('.', ',');
@@ -92,7 +92,9 @@ export function createBot(token: string) {
   }
 
   async function askCoach(ctx: Context, u: FullUser, text: string) {
-    if (!(await takeAiQuota(u.id, u.timezone, 'chat'))) return ctx.reply('На сегодня лимит вопросов тренеру закончился. Завтра продолжим 💪');
+    // На бесплатном Gemini тренер выключен: туда не шлём личное.
+    if (!config.coachAi) return ctx.reply('Вопросы тренеру сейчас выключены. Пришли, что съел («тарелка плова и 2 нона»), фото еды или вес числом, например 70,4.', { reply_markup: appKeyboard() });
+    if (!(await takeAiQuota(u.id, u.timezone, 'chat'))) return ctx.reply(limitText('chat'));
     await ctx.replyWithChatAction('typing');
     await ctx.reply(await coachChat(u, text));
   }
@@ -110,7 +112,7 @@ export function createBot(token: string) {
       );
       return;
     }
-    await ctx.reply(`С возвращением, ${name}!\n${await todayLine(u, localDate(u.timezone))}\n\nПришли вес числом, фото весов, напиши, что съел, или задай вопрос.`, { reply_markup: appKeyboard() });
+    await ctx.reply(`С возвращением, ${name}!\n${await todayLine(u, localDate(u.timezone))}\n\nПришли вес числом, фото весов, напиши, что съел${config.coachAi ? ', или задай вопрос' : ''}.`, { reply_markup: appKeyboard() });
   });
 
   bot.command('help', (ctx) =>
@@ -121,7 +123,7 @@ export function createBot(token: string) {
         '• «сон 7» — запишу, сколько спал\n' +
         '• Напиши, что съел: «тарелка плова и 2 куска нона», и я посчитаю КБЖУ\n' +
         '• Пришли фото еды или экрана весов, и я распознаю\n' +
-        '• Задай вопрос: «чем добрать белок?», «почему вес стоит?» — отвечу как тренер\n' +
+        (config.coachAi ? '• Задай вопрос: «чем добрать белок?», «почему вес стоит?» — отвечу как тренер\n' : '') +
         '• Напоминаю поесть по расписанию: жми ✅, ❌ или ⏰\n\n' +
         '/today — сводка за сегодня\n/report — итоги недели\n/shop — список покупок на неделю',
       { reply_markup: appKeyboard() },
@@ -144,7 +146,7 @@ export function createBot(token: string) {
       await sendWeeklyReport(ctx.api, u);
     } catch (err) {
       console.error(err);
-      await ctx.reply(aiErrorText(err));
+      await ctx.reply(aiErrorText(err, u.timezone));
     }
   });
 
@@ -184,7 +186,7 @@ export function createBot(token: string) {
       // Вопрос (и это не уточнение порции) — сразу к тренеру.
       if (!last && isQuestion(text)) return await askCoach(ctx, u, text);
 
-      if (!(await takeAiQuota(u.id, u.timezone, 'text'))) return ctx.reply('На сегодня лимит ИИ закончился. Добавь еду в приложении из «Моего».');
+      if (!(await takeAiQuota(u.id, u.timezone, 'text'))) return ctx.reply(limitText('text'), { reply_markup: appKeyboard() });
       // Ответ на сообщение с подсчётом = уточнение порции.
       let prompt = text;
       if (last) {
@@ -198,7 +200,7 @@ export function createBot(token: string) {
       return await askCoach(ctx, u, text);
     } catch (err) {
       console.error(err);
-      await ctx.reply(aiErrorText(err));
+      await ctx.reply(aiErrorText(err, u.timezone));
     }
   });
 
@@ -206,7 +208,7 @@ export function createBot(token: string) {
     const u = await userOf(ctx);
     if (!u.onboarded) return needForm(ctx);
     if (!config.aiEnabled) return ctx.reply('Фото я начну понимать, когда подключишь ИИ. Вес можно прислать числом, например 70,4.');
-    if (!(await takeAiQuota(u.id, u.timezone, 'photo'))) return ctx.reply('На сегодня лимит фото закончился. Вес пришли числом, еду добавь в приложении.');
+    if (!(await takeAiQuota(u.id, u.timezone, 'photo'))) return ctx.reply(`${limitText('photo')} Вес можно прислать числом, например 70,4.`, { reply_markup: appKeyboard() });
     await ctx.replyWithChatAction('typing');
     try {
       const photo = ctx.message.photo.at(-1)!;
@@ -232,7 +234,7 @@ export function createBot(token: string) {
       await offerFood(ctx, u, r, caption, scanId);
     } catch (err) {
       console.error(err);
-      await ctx.reply(aiErrorText(err));
+      await ctx.reply(aiErrorText(err, u.timezone));
     }
   });
 

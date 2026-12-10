@@ -66,8 +66,14 @@ export interface User {
 export interface Me {
   user: User;
   aiEnabled: boolean;
+  /** Какой ИИ работает: Claude, бесплатный Gemini, тестовый режим или никакой. */
+  aiProvider: 'claude' | 'gemini' | 'fake' | null;
   /** Камера может считать еду (ИИ подключён или включён тестовый режим). */
   cameraAi: boolean;
+  /** Вопросы тренеру и сравнение фото тела (на бесплатном Gemini выключены). */
+  coachAi: boolean;
+  /** Сколько фото еды можно отправить ИИ за день. */
+  photoLimit: number;
   today: string;
   /** Последнее взвешивание — с него начинается «Изменить цель». */
   lastWeight: number | null;

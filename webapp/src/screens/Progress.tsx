@@ -198,7 +198,7 @@ function Calendar({ p, onMonth, onDay }: { p: Progress; onMonth: (m: string) => 
 }
 
 // ---------- экран ----------
-export function ProgressScreen({ aiEnabled }: { aiEnabled: boolean }) {
+export function ProgressScreen({ aiEnabled, coachAi }: { aiEnabled: boolean; coachAi: boolean }) {
   const toast = useToast();
   const [p, setP] = useState<Progress | null>(null);
   const [err, setErr] = useState('');
@@ -268,7 +268,7 @@ export function ProgressScreen({ aiEnabled }: { aiEnabled: boolean }) {
 
       <Calendar p={p} onMonth={(m) => { haptic.select(); load(m); }} onDay={setOpenDay} />
 
-      <BodySection aiEnabled={aiEnabled} />
+      <BodySection aiEnabled={coachAi} />
 
       <section className="col" style={{ gap: 6 }} aria-label="Взвешивания">
         <h2 className="h2" style={{ marginTop: 6 }}>Взвешивания</h2>
